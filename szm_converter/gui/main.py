@@ -36,7 +36,7 @@ from .audio_backend import analyze_audio
 from .audio_page import AudioPage
 
 
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 
 
 def label(text, style=None):
@@ -728,6 +728,7 @@ class MainWindow(QMainWindow):
             return
 
         self.audio_result = None
+        self.audio_page.clear_preview()
         self.audio_page.table.setRowCount(0)
         self.audio_page.set_busy(True)
 
