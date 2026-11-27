@@ -9,6 +9,10 @@ import xml.etree.ElementTree as ET
 
 from pathlib import Path
 
+from .safety import validate_new_destination
+
+from szm_converter.safety import exclusive_output
+
 import soundfile as sf
 
 from .converter import safe_source
@@ -52,7 +56,7 @@ def validate_loop(loop, frames, start=0):
 def create_sustain(fast_preset, loops, destination):
 
     fast_preset = Path(fast_preset).resolve()
-    destination = Path(destination).resolve()
+    destination = validate_new_destination(destination)
     folder = fast_preset.parent
 
     if destination.parent != folder:
@@ -120,7 +124,7 @@ def create_sustain(fast_preset, loops, destination):
 
     ET.indent(tree, space="  ")
 
-    with destination.open("xb") as file:
+    with exclusive_output(destination) as file:
 
         tree.write(
             file,

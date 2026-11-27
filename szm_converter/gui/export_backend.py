@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from szm_converter.safety import output_identity, cleanup_owned
+
 from szm_converter.sfz_export import export_sfz
 from szm_converter.packager import package_library
 
@@ -33,11 +35,16 @@ def export_library(source, parent, create_package=True):
     conversion = export_sfz(source, destination)
 
     packaging = None
+    identity = output_identity(destination)
 
-    if create_package:
-        packaging = package_library(
-            destination, package
-        )
+    try:
+        if create_package:
+            packaging = package_library(
+                destination, package
+            )
+    except BaseException:
+        cleanup_owned(destination, identity)
+        raise
 
     return {
         "instrument": name,
@@ -246,6 +253,8 @@ def export_acoustic(source, mapping, parent,
     sustain = None
     tuned = None
     packaging = None
+    destination_identity = None
+    package_identity = None
 
     try:
 
@@ -256,6 +265,7 @@ def export_acoustic(source, mapping, parent,
             destination,
             name=name
         )
+        destination_identity = output_identity(destination)
 
         if audio_result is not None:
 
@@ -424,16 +434,17 @@ def export_acoustic(source, mapping, parent,
             packaging = package_library(
                 destination, package
             )
+            package_identity = output_identity(package)
 
         check_integrity()
 
     except BaseException:
 
         if packaging is not None:
-            package.unlink(missing_ok=True)
+            cleanup_owned(package, package_identity)
 
         if conversion is not None:
-            shutil.rmtree(destination)
+            cleanup_owned(destination, destination_identity)
 
         raise
 

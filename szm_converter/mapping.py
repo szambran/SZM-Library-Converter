@@ -8,6 +8,8 @@ import json
 from collections import defaultdict, Counter
 from pathlib import Path
 
+from szm_converter.safety import validate_new_destination
+
 
 VERSION = "0.1.3"
 
@@ -242,7 +244,7 @@ def main():
     args = parser.parse_args()
 
     source = Path(args.analysis).resolve()
-    destination = Path(args.output).resolve()
+    destination = validate_new_destination(args.output)
 
     if source == destination:
         parser.error("Cannot overwrite analysis report.")

@@ -12,6 +12,10 @@ import xml.etree.ElementTree as ET
 
 from pathlib import Path
 
+from .safety import validate_new_destination
+
+from szm_converter.safety import output_identity, cleanup_owned
+
 import numpy as np
 import soundfile as sf
 
@@ -205,7 +209,7 @@ def convert_library(
 ):
 
     source = Path(source).expanduser().resolve()
-    destination = Path(destination).expanduser().resolve()
+    destination = validate_new_destination(destination)
 
     if not source.is_dir():
         raise ValueError("Source directory not found")
@@ -248,6 +252,7 @@ def convert_library(
     )
 
     destination.mkdir()
+    identity = output_identity(destination)
 
     converted = []
     copied = {}
@@ -365,9 +370,9 @@ def convert_library(
                 indent=2, ensure_ascii=False
             )
 
-    except Exception:
+    except BaseException:
         # Only remove the new output directory.
-        shutil.rmtree(destination)
+        cleanup_owned(destination, identity)
         raise
 
     return report

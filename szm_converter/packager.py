@@ -7,6 +7,10 @@ import xml.etree.ElementTree as ET
 
 from pathlib import Path
 
+from .safety import validate_new_destination
+
+from szm_converter.safety import stream_identity, cleanup_owned
+
 from .integrity import (
     safe_file,
     build_manifest,
@@ -20,7 +24,7 @@ VERSION = "0.4.0"
 def package_library(source, destination):
 
     source = Path(source).resolve()
-    destination = Path(destination).resolve()
+    destination = validate_new_destination(destination)
 
     if not source.is_dir():
         raise ValueError("Invalid source directory")
@@ -112,13 +116,13 @@ def package_library(source, destination):
         parents=True, exist_ok=True
     )
 
-    created = False
+    identity = None
 
     try:
 
         with destination.open("xb") as stream:
 
-            created = True
+            identity = stream_identity(stream)
 
             with zipfile.ZipFile(
                 stream,
@@ -168,8 +172,7 @@ def package_library(source, destination):
 
     except BaseException:
 
-        if created:
-            destination.unlink(missing_ok=True)
+        cleanup_owned(destination, identity)
 
         raise
 

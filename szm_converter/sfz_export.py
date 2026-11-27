@@ -7,6 +7,10 @@ import xml.etree.ElementTree as ET
 
 from pathlib import Path
 
+from .safety import validate_new_destination
+
+from szm_converter.safety import output_identity, cleanup_owned
+
 import soundfile as sf
 
 from .sfz import import_sfz
@@ -23,7 +27,7 @@ VERSION = "0.5.0"
 def export_sfz(source, destination):
 
     source = Path(source).resolve()
-    destination = Path(destination).resolve()
+    destination = validate_new_destination(destination)
     root = source.parent
 
     if destination.exists():
@@ -72,6 +76,7 @@ def export_sfz(source, destination):
             )
 
     destination.mkdir(parents=True, exist_ok=False)
+    identity = output_identity(destination)
 
     try:
 
@@ -153,7 +158,7 @@ def export_sfz(source, destination):
 
     except BaseException:
 
-        shutil.rmtree(destination)
+        cleanup_owned(destination, identity)
         raise
 
     return result

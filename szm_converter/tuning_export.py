@@ -5,6 +5,8 @@ import xml.etree.ElementTree as ET
 
 from pathlib import Path
 
+from szm_converter.safety import validate_new_destination, exclusive_output
+
 from .integrity import verify_manifest
 
 
@@ -24,7 +26,7 @@ def export_tuned(
         raise ValueError("Explicit approval required")
 
     preset = Path(preset).resolve()
-    destination = Path(destination).absolute()
+    destination = validate_new_destination(destination)
 
     if destination.exists():
         raise FileExistsError(destination)
@@ -125,18 +127,12 @@ def export_tuned(
     if not verify_manifest(root_dir, manifest)["valid"]:
         raise ValueError("Samples changed during export")
 
-    with destination.open("xb") as file:
-
-        try:
-            tree.write(
-                file,
-                encoding="utf-8",
-                xml_declaration=True
-            )
-        except Exception:
-            file.close()
-            destination.unlink()
-            raise
+    with exclusive_output(destination) as file:
+        tree.write(
+            file,
+            encoding="utf-8",
+            xml_declaration=True
+        )
 
     return {
         "tuning_export_version": VERSION,
