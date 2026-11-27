@@ -62,7 +62,7 @@ class ExportPage(QWidget):
         form.addWidget(QLabel("Instrument"))
 
         self.instrument = QLabel(
-            "No confirmed SFZ mapping"
+            "No confirmed instrument mapping"
         )
         self.instrument.setWordWrap(True)
         form.addWidget(self.instrument)
@@ -90,7 +90,7 @@ class ExportPage(QWidget):
 
         form.addWidget(QLabel("Export format"))
 
-        preset = QCheckBox("Decent Sampler preset")
+        self.preset = preset = QCheckBox("Decent Sampler preset")
         preset.setChecked(True)
         preset.setEnabled(False)
         form.addWidget(preset)
@@ -145,17 +145,26 @@ class ExportPage(QWidget):
 
     def clear(self):
 
+        self.preset.setText("Decent Sampler preset")
+
         self.source = None
         self.instrument.setText(
-            "No confirmed SFZ mapping"
+            "No confirmed instrument mapping"
         )
         self.result.clear()
         self.refresh()
 
-    def set_source(self, source):
+    def set_source(self, source, acoustic=False):
 
         self.source = Path(source)
-        self.instrument.setText(self.source.stem)
+        if acoustic:
+            self.instrument.setText(
+                self.source.name + " | Acoustic mapping ready"
+            )
+            self.preset.setText("Natural and Fast presets")
+        else:
+            self.instrument.setText(self.source.stem)
+            self.preset.setText("Decent Sampler preset")
         self.result.clear()
         self.refresh()
 

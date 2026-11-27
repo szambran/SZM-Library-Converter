@@ -30,11 +30,11 @@ from .worker import Worker
 from .backend import analyze_source
 from .mapping import MappingPage
 from .export_page import ExportPage
-from .export_backend import export_library
+from .export_backend import export_library, export_acoustic
 from .acoustic_backend import analyze_acoustic
 
 
-VERSION = "0.6.5"
+VERSION = "0.6.6"
 
 
 def label(text, style=None):
@@ -670,6 +670,9 @@ class MainWindow(QMainWindow):
         if mapping["status"] == "ready_for_preview":
 
             self.mapping_page.set_zones(mapping["zones"])
+            self.export_page.set_source(
+                result["source"], acoustic=True
+            )
 
             self.statusBar().showMessage(
                 "Acoustic analysis completed | Mapping ready"
@@ -712,13 +715,29 @@ class MainWindow(QMainWindow):
             "Converting library..."
         )
 
-        self.worker = Worker(
-            export_library,
-            source,
-            destination,
-            package,
-            parent=self
-        )
+        if (
+            self.analysis_result is not None
+            and self.analysis_result["mode"] == "acoustic"
+        ):
+
+            self.worker = Worker(
+                export_acoustic,
+                source,
+                self.analysis_result["mapping"],
+                destination,
+                package,
+                parent=self
+            )
+
+        else:
+
+            self.worker = Worker(
+                export_library,
+                source,
+                destination,
+                package,
+                parent=self
+            )
 
         self.worker.completed.connect(
             self.export_completed
