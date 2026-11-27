@@ -28,9 +28,10 @@ from PySide6.QtWidgets import (
 from .theme import STYLESHEET
 from .worker import Worker
 from .backend import analyze_source
+from .mapping import MappingPage
 
 
-VERSION = "0.6.2"
+VERSION = "0.6.3"
 
 
 def label(text, style=None):
@@ -155,7 +156,10 @@ class MainWindow(QMainWindow):
 
         self.pages.addWidget(self.analysis_page())
 
-        for title, description in descriptions[1:]:
+        self.mapping_page = MappingPage()
+        self.pages.addWidget(self.mapping_page)
+
+        for title, description in descriptions[2:]:
 
             self.pages.addWidget(
                 self.placeholder_page(title, description)
@@ -319,6 +323,8 @@ class MainWindow(QMainWindow):
 
     def reset_source(self):
 
+        self.mapping_page.clear()
+
         self.source = None
         self.analysis_result = None
         self.analysis_view.clear()
@@ -355,6 +361,7 @@ class MainWindow(QMainWindow):
         if not selected:
             return
 
+        self.mapping_page.clear()
         self.source = Path(selected)
         self.analysis_result = None
         self.analysis_view.clear()
@@ -413,6 +420,7 @@ class MainWindow(QMainWindow):
 
         self.analysis_result = None
         self.analysis_view.clear()
+        self.mapping_page.clear()
 
         self.pages.widget(0).setEnabled(False)
 
@@ -448,6 +456,11 @@ class MainWindow(QMainWindow):
     def analysis_completed(self, result):
 
         self.analysis_result = result
+
+        if result["mode"] == "sfz":
+            self.mapping_page.set_zones(
+                result["report"]["zones"]
+            )
 
         self.analysis_view.setPlainText(
             json.dumps(

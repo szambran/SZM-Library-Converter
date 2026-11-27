@@ -100,7 +100,9 @@ QLineEdit, QComboBox {
 }
 
 QProgressBar {
-    background-color: #30353d;
+    color: #000000;
+    font-weight: bold;
+    background-color: #9299a3;
     border: none;
     border-radius: 4px;
     text-align: center;
