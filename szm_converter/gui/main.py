@@ -1,0 +1,374 @@
+"""SZM Library Converter desktop application."""
+
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+
+from PySide6.QtWidgets import (
+    QApplication,
+    QMainWindow,
+    QWidget,
+    QFrame,
+    QLabel,
+    QPushButton,
+    QListWidget,
+    QStackedWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLineEdit,
+    QComboBox,
+    QFileDialog,
+    QProgressBar
+)
+
+from .theme import STYLESHEET
+
+
+VERSION = "0.6.1"
+
+
+def label(text, style=None):
+
+    widget = QLabel(text)
+
+    if style:
+        widget.setObjectName(style)
+
+    return widget
+
+
+class MainWindow(QMainWindow):
+
+    def __init__(self):
+
+        super().__init__()
+
+        self.source = None
+
+        self.setWindowTitle(
+            f"SZM Library Converter - v{VERSION}"
+        )
+
+        self.resize(1100, 720)
+        self.setMinimumSize(850, 580)
+
+        central = QWidget()
+        self.setCentralWidget(central)
+
+        layout = QHBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        sidebar = QFrame()
+        sidebar.setObjectName("Sidebar")
+        sidebar.setFixedWidth(220)
+
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(16, 24, 16, 16)
+
+        side.addWidget(label("SZM", "Brand"))
+        side.addWidget(label("Library Converter"))
+        side.addWidget(label(
+            "Sample Conversion Studio", "Muted"
+        ))
+
+        side.addSpacing(25)
+
+        self.navigation = QListWidget()
+
+        self.sections = [
+            "01   Source",
+            "02   Analysis",
+            "03   Mapping",
+            "04   Audio",
+            "05   Tuning",
+            "06   Export",
+            "07   Settings"
+        ]
+
+        self.navigation.addItems(self.sections)
+
+        side.addWidget(self.navigation, 1)
+
+        side.addWidget(label(
+            "Original files protected", "Success"
+        ))
+
+        side.addWidget(label(
+            f"Linux / v{VERSION}", "Muted"
+        ))
+
+        layout.addWidget(sidebar)
+
+        content = QWidget()
+        right = QVBoxLayout(content)
+
+        right.setContentsMargins(28, 24, 28, 20)
+        right.setSpacing(16)
+
+        right.addWidget(label(
+            "SZM Library Converter", "Brand"
+        ))
+
+        right.addWidget(label(
+            "Open Source Sample Conversion", "Muted"
+        ))
+
+        self.pages = QStackedWidget()
+
+        self.pages.addWidget(self.source_page())
+
+        descriptions = [
+            (
+                "Library Analysis",
+                "Sample inventory and audio metadata."
+            ),
+            (
+                "MIDI Mapping",
+                "Note ranges and velocity layers."
+            ),
+            (
+                "Audio Processing",
+                "Sample starts and sustain loops."
+            ),
+            (
+                "Tuning",
+                "Pitch analysis and approved corrections."
+            ),
+            (
+                "Export Library",
+                "Decent Sampler presets and DSLibrary."
+            ),
+            (
+                "Settings",
+                "Application and conversion preferences."
+            )
+        ]
+
+        for title, description in descriptions:
+
+            self.pages.addWidget(
+                self.placeholder_page(title, description)
+            )
+
+        right.addWidget(self.pages, 1)
+
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+        self.progress.setFixedHeight(16)
+
+        right.addWidget(self.progress)
+
+        layout.addWidget(content, 1)
+
+        self.navigation.currentRowChanged.connect(
+            self.pages.setCurrentIndex
+        )
+
+        self.navigation.setCurrentRow(0)
+
+        self.statusBar().showMessage(
+            "Ready | Select a source library"
+        )
+
+    def source_page(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        layout.setContentsMargins(0, 15, 0, 0)
+        layout.setSpacing(16)
+
+        layout.addWidget(label(
+            "Source Library", "Heading"
+        ))
+
+        layout.addWidget(label(
+            "Choose a sample directory or an SFZ instrument.",
+            "Muted"
+        ))
+
+        panel = QFrame()
+        panel.setObjectName("Panel")
+
+        form = QVBoxLayout(panel)
+        form.setContentsMargins(20, 20, 20, 20)
+        form.setSpacing(14)
+
+        form.addWidget(label("Conversion mode"))
+
+        self.mode = QComboBox()
+
+        self.mode.addItems([
+            "Automatic sample mapping",
+            "Import SFZ mapping"
+        ])
+
+        self.mode.currentIndexChanged.connect(
+            self.reset_source
+        )
+
+        form.addWidget(self.mode)
+
+        form.addWidget(label("Source location"))
+
+        row = QHBoxLayout()
+
+        self.source_field = QLineEdit()
+        self.source_field.setReadOnly(True)
+
+        self.source_field.setPlaceholderText(
+            "No library selected"
+        )
+
+        browse = QPushButton("Browse...")
+        browse.clicked.connect(self.browse_source)
+
+        row.addWidget(self.source_field, 1)
+        row.addWidget(browse)
+
+        form.addLayout(row)
+
+        self.source_info = label(
+            "Waiting for source library", "Muted"
+        )
+
+        self.source_info.setWordWrap(True)
+
+        form.addWidget(self.source_info)
+
+        layout.addWidget(panel)
+
+        info = QFrame()
+        info.setObjectName("Panel")
+
+        details = QVBoxLayout(info)
+        details.setContentsMargins(20, 20, 20, 20)
+
+        details.addWidget(label(
+            "Non-destructive workflow", "Success"
+        ))
+
+        message = label(
+            "Source files remain untouched. "
+            "Converted instruments will be written "
+            "to a separate output directory.",
+            "Muted"
+        )
+
+        message.setWordWrap(True)
+        details.addWidget(message)
+
+        layout.addWidget(info)
+
+        self.analyze_button = QPushButton(
+            "Analyze Library"
+        )
+
+        self.analyze_button.setObjectName("Primary")
+        self.analyze_button.setEnabled(False)
+
+        self.analyze_button.setToolTip(
+            "Analysis engine integration pending"
+        )
+
+        layout.addWidget(self.analyze_button)
+        layout.addStretch()
+
+        return page
+
+    def placeholder_page(self, title, description):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        layout.setContentsMargins(0, 15, 0, 0)
+
+        layout.addWidget(label(title, "Heading"))
+        layout.addWidget(label(description, "Muted"))
+
+        panel = QFrame()
+        panel.setObjectName("Panel")
+
+        inner = QVBoxLayout(panel)
+
+        message = label(
+            "Module integration pending", "Muted"
+        )
+
+        message.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        inner.addWidget(message)
+
+        layout.addWidget(panel, 1)
+
+        return page
+
+    def reset_source(self):
+
+        self.source = None
+        self.source_field.clear()
+
+        self.source_info.setText(
+            "Waiting for source library"
+        )
+
+        self.statusBar().showMessage(
+            "Ready | Select a source library"
+        )
+
+    def browse_source(self):
+
+        if self.mode.currentIndex() == 0:
+
+            selected = QFileDialog.getExistingDirectory(
+                self,
+                "Select sample library",
+                str(Path.home())
+            )
+
+        else:
+
+            selected, _ = QFileDialog.getOpenFileName(
+                self,
+                "Select SFZ instrument",
+                str(Path.home()),
+                "SFZ instruments (*.sfz)"
+            )
+
+        if not selected:
+            return
+
+        self.source = Path(selected)
+
+        self.source_field.setText(str(self.source))
+
+        self.source_info.setText(
+            f"Selected: {self.source.name}"
+        )
+
+        self.statusBar().showMessage(
+            "Source selected | Ready for analysis integration"
+        )
+
+
+def main():
+
+    app = QApplication(sys.argv)
+
+    app.setApplicationName("SZM Library Converter")
+    app.setStyle("Fusion")
+    app.setStyleSheet(STYLESHEET)
+
+    window = MainWindow()
+    window.show()
+
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
