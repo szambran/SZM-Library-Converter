@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon
 
 from PySide6.QtWidgets import (
     QApplication,
@@ -26,6 +27,8 @@ from PySide6.QtWidgets import (
 )
 
 from .theme import STYLESHEET
+from .settings import AppSettings
+from .settings_page import SettingsPage
 from .worker import Worker
 from .backend import analyze_source
 from .mapping import MappingPage
@@ -39,7 +42,13 @@ from .tuning_page import TuningPage
 from .tuning_approval import prepare_approved_decisions
 
 
-VERSION = "0.7.5"
+VERSION = "0.8.0"
+
+ICON_PATH = (
+    Path(__file__).resolve().parents[2]
+    / "assets"
+    / "szm-library-converter.svg"
+)
 
 
 def label(text, style=None):
@@ -58,6 +67,8 @@ class MainWindow(QMainWindow):
 
         super().__init__()
 
+        self.settings = AppSettings()
+
         self.source = None
         self.worker = None
         self.analysis_result = None
@@ -67,6 +78,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(
             f"SZM Library Converter - v{VERSION}"
         )
+
+        self.setWindowIcon(QIcon(str(ICON_PATH)))
 
         self.resize(1100, 720)
         self.setMinimumSize(850, 580)
@@ -85,7 +98,14 @@ class MainWindow(QMainWindow):
         side = QVBoxLayout(sidebar)
         side.setContentsMargins(16, 24, 16, 16)
 
-        side.addWidget(label("SZM", "Brand"))
+        logo = QLabel()
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo.setStyleSheet("background: transparent;")
+        logo.setPixmap(
+            QIcon(str(ICON_PATH)).pixmap(96, 96)
+        )
+        logo.setToolTip("SZM Library Converter")
+        side.addWidget(logo)
         side.addWidget(label("Library Converter"))
         side.addWidget(label(
             "Sample Conversion Studio", "Muted"
@@ -177,7 +197,7 @@ class MainWindow(QMainWindow):
         self.tuning_page.requested.connect(self.start_tuning)
         self.pages.addWidget(self.tuning_page)
 
-        self.export_page = ExportPage()
+        self.export_page = ExportPage(settings=self.settings)
         self.export_page.requested.connect(self.start_export)
         self.pages.addWidget(self.export_page)
 
@@ -185,11 +205,14 @@ class MainWindow(QMainWindow):
             self.tuning_approvals_changed
         )
 
-        for title, description in descriptions[5:]:
+        self.settings_page = SettingsPage(
+            self.settings, VERSION
+        )
+        self.pages.addWidget(self.settings_page)
 
-            self.pages.addWidget(
-                self.placeholder_page(title, description)
-            )
+        self.settings_page.changed.connect(
+            self.export_page.reload_preferences
+        )
 
         right.addWidget(self.pages, 1)
 
@@ -207,6 +230,11 @@ class MainWindow(QMainWindow):
         )
 
         self.navigation.setCurrentRow(0)
+
+        geometry = self.settings.geometry()
+
+        if not geometry.isEmpty():
+            self.restoreGeometry(geometry)
 
         self.statusBar().showMessage(
             "Ready | Select a source library"
@@ -380,7 +408,7 @@ class MainWindow(QMainWindow):
             selected = QFileDialog.getExistingDirectory(
                 self,
                 "Select sample library",
-                str(Path.home())
+                str(self.settings.directory("source"))
             )
 
         else:
@@ -388,7 +416,7 @@ class MainWindow(QMainWindow):
             selected, _ = QFileDialog.getOpenFileName(
                 self,
                 "Select SFZ instrument",
-                str(Path.home()),
+                str(self.settings.directory("sfz")),
                 "SFZ instruments (*.sfz)"
             )
 
@@ -400,6 +428,17 @@ class MainWindow(QMainWindow):
         self.export_page.clear()
         self.progress.setValue(0)
         self.source = Path(selected)
+
+        if self.mode.currentIndex() == 0:
+            self.settings.remember_directory(
+                "source", self.source
+            )
+        else:
+            self.settings.remember_directory(
+                "sfz", self.source.parent
+            )
+
+        self.settings.sync()
         self.analysis_result = None
         self.acoustic_button.setEnabled(False)
         self.acoustic_policy.setEnabled(False)
@@ -1238,6 +1277,12 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
 
+        self.settings.remember_geometry(
+            self.saveGeometry()
+        )
+
+        self.settings.sync()
+
         super().closeEvent(event)
 
 
@@ -1246,6 +1291,9 @@ def main():
     app = QApplication(sys.argv)
 
     app.setApplicationName("SZM Library Converter")
+    app.setOrganizationName("SZM")
+    app.setDesktopFileName("szm-library-converter")
+    app.setWindowIcon(QIcon(str(ICON_PATH)))
     app.setStyle("Fusion")
     app.setStyleSheet(STYLESHEET)
 

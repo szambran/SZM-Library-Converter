@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="256" height="256" viewBox="0 0 128 128">
+
+  <title>SZM Library Converter</title>
+  <desc>Acoustic waveform and SZM initials</desc>
+
+  <rect x="4" y="4" width="120" height="120"
+        rx="25" fill="#17191e"
+        stroke="#d3ae6b" stroke-width="2"/>
+
+  <path d="M17 51 H28 L35 35 L43 71 L52 24
+           L61 79 L70 38 L78 61 L87 43
+           L96 51 H111"
+        fill="none" stroke="#d3ae6b"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+
+  <g fill="none" stroke="#d3ae6b"
+     stroke-width="4"
+     stroke-linecap="round"
+     stroke-linejoin="round">
+
+    <path d="M40 86 H23 V95 H40 V105 H23"/>
+    <path d="M51 86 H70 L51 105 H70"/>
+    <path d="M81 105 V86 L92 98
+             L103 86 V105"/>
+
+  </g>
+</svg>

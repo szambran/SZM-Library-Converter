@@ -24,9 +24,11 @@ class ExportPage(QWidget):
 
     requested = Signal(object, object, bool, bool, bool)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, settings=None):
 
         super().__init__(parent)
+
+        self.settings = settings
 
         self.source = None
         self.busy = False
@@ -115,7 +117,14 @@ class ExportPage(QWidget):
         form.addWidget(self.tuned_summary)
 
         self.package = QCheckBox("DSLibrary package")
-        self.package.setChecked(True)
+        self.package.setChecked(
+            self.settings.package_enabled()
+            if self.settings is not None
+            else True
+        )
+        self.package.toggled.connect(
+            self.remember_package
+        )
         form.addWidget(self.package)
 
         report = QCheckBox("Conversion report")
@@ -233,16 +242,46 @@ class ExportPage(QWidget):
         self.busy = busy
         self.refresh()
 
+    def remember_package(self, enabled):
+
+        if self.settings is not None:
+            self.settings.remember_package(enabled)
+            self.settings.sync()
+
+    def reload_preferences(self):
+
+        if self.settings is None:
+            return
+
+        previous = self.package.blockSignals(True)
+
+        try:
+            self.package.setChecked(
+                self.settings.package_enabled()
+            )
+        finally:
+            self.package.blockSignals(previous)
+
     def browse_folder(self):
 
         selected = QFileDialog.getExistingDirectory(
             self,
             "Select export destination",
-            self.destination.text() or str(Path.home())
+            self.destination.text() or str(
+                self.settings.directory("destination")
+                if self.settings is not None
+                else Path.home()
+            )
         )
 
         if selected:
             self.destination.setText(selected)
+
+            if self.settings is not None:
+                self.settings.remember_directory(
+                    "destination", selected
+                )
+                self.settings.sync()
 
         self.refresh()
 
