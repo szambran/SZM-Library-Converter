@@ -34,9 +34,11 @@ from .export_backend import export_library, export_acoustic
 from .acoustic_backend import analyze_acoustic
 from .audio_backend import analyze_audio
 from .audio_page import AudioPage
+from .tuning_backend import analyze_tuning
+from .tuning_page import TuningPage
 
 
-VERSION = "0.7.3"
+VERSION = "0.7.4"
 
 
 def label(text, style=None):
@@ -59,6 +61,7 @@ class MainWindow(QMainWindow):
         self.worker = None
         self.analysis_result = None
         self.audio_result = None
+        self.tuning_result = None
 
         self.setWindowTitle(
             f"SZM Library Converter - v{VERSION}"
@@ -169,9 +172,9 @@ class MainWindow(QMainWindow):
         self.audio_page.requested.connect(self.start_audio)
         self.pages.addWidget(self.audio_page)
 
-        self.pages.addWidget(
-            self.placeholder_page(*descriptions[3])
-        )
+        self.tuning_page = TuningPage()
+        self.tuning_page.requested.connect(self.start_tuning)
+        self.pages.addWidget(self.tuning_page)
 
         self.export_page = ExportPage()
         self.export_page.requested.connect(self.start_export)
@@ -686,6 +689,7 @@ class MainWindow(QMainWindow):
 
             self.mapping_page.set_zones(mapping["zones"])
             self.audio_page.set_available(True)
+            self.tuning_page.set_available(True)
             self.export_page.set_source(
                 result["source"], acoustic=True
             )
@@ -740,6 +744,8 @@ class MainWindow(QMainWindow):
 
     def clear_audio(self):
 
+        self.clear_tuning()
+
         self.export_page.set_sustain_available(False)
 
         self.audio_result = None
@@ -763,6 +769,7 @@ class MainWindow(QMainWindow):
         self.audio_page.clear_preview()
         self.audio_page.table.setRowCount(0)
         self.audio_page.set_busy(True)
+        self.tuning_page.set_busy(True)
 
         self.audio_page.summary.setText(
             "Analyzing sustain loops..."
@@ -864,6 +871,7 @@ class MainWindow(QMainWindow):
         self.acoustic_policy.setEnabled(True)
         self.export_page.set_busy(False)
         self.audio_page.set_busy(False)
+        self.tuning_page.set_busy(False)
 
         worker = self.worker
         self.worker = None
@@ -897,6 +905,7 @@ class MainWindow(QMainWindow):
         self.export_result = None
 
         self.audio_page.set_busy(True)
+        self.tuning_page.set_busy(True)
         self.acoustic_button.setEnabled(False)
         self.acoustic_policy.setEnabled(False)
         self.export_page.set_busy(True)
@@ -1012,6 +1021,7 @@ class MainWindow(QMainWindow):
         self.pages.widget(0).setEnabled(True)
         self.export_page.set_busy(False)
         self.audio_page.set_busy(False)
+        self.tuning_page.set_busy(False)
 
         available = (
             self.analysis_result is not None
@@ -1024,6 +1034,137 @@ class MainWindow(QMainWindow):
         worker = self.worker
         self.worker = None
         worker.deleteLater()
+
+    def clear_tuning(self):
+
+        self.tuning_result = None
+        self.tuning_page.clear()
+
+    def start_tuning(self):
+
+        if self.worker is not None or self.source is None:
+            return
+
+        result = self.analysis_result
+
+        if not result or result["mode"] != "acoustic":
+            return
+
+        if result["mapping"]["status"] != "ready_for_preview":
+            return
+
+        from copy import deepcopy
+
+        self.tuning_result = None
+        self.tuning_page.clear_results()
+        self.tuning_page.set_busy(True)
+
+        self.tuning_page.summary.setText(
+            "Analyzing sample tuning..."
+        )
+
+        self.audio_page.set_busy(True)
+        self.export_page.set_busy(True)
+
+        self.pages.widget(0).setEnabled(False)
+        self.acoustic_button.setEnabled(False)
+        self.acoustic_policy.setEnabled(False)
+
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+
+        self.statusBar().showMessage(
+            "Tuning analysis running..."
+        )
+
+        self.worker = Worker(
+            analyze_tuning,
+            self.source,
+            deepcopy(result["mapping"]),
+            report_progress=True,
+            parent=self
+        )
+
+        self.worker.progress.connect(
+            self.tuning_progress
+        )
+
+        self.worker.completed.connect(
+            self.tuning_completed
+        )
+
+        self.worker.failed.connect(
+            self.tuning_failed
+        )
+
+        self.worker.finished.connect(
+            self.tuning_finished
+        )
+
+        self.worker.start()
+
+    def tuning_progress(self, current, total, filename):
+
+        self.progress.setValue(
+            min(99, int(current * 100 / max(1, total)))
+        )
+
+        self.tuning_page.summary.setText(
+            f"Analyzing sample {current}/{total}"
+        )
+
+        self.statusBar().showMessage(
+            f"{current}/{total} | {filename}"
+        )
+
+    def tuning_completed(self, result):
+
+        self.tuning_result = result
+        self.tuning_page.set_result(result)
+
+        self.statusBar().showMessage(
+            "Tuning analysis completed | Advisory only"
+        )
+
+    def tuning_failed(self, error):
+
+        self.tuning_result = None
+        self.tuning_page.clear_results()
+
+        self.tuning_page.summary.setText(
+            "Tuning analysis failed"
+        )
+
+        QMessageBox.warning(
+            self,
+            "Tuning analysis failed",
+            error
+        )
+
+        self.statusBar().showMessage(
+            "Tuning analysis failed"
+        )
+
+    def tuning_finished(self):
+
+        self.progress.setRange(0, 100)
+
+        self.progress.setValue(
+            100 if self.tuning_result is not None else 0
+        )
+
+        worker = self.worker
+        self.worker = None
+        worker.deleteLater()
+
+        self.pages.widget(0).setEnabled(True)
+
+        self.acoustic_button.setEnabled(True)
+        self.acoustic_policy.setEnabled(True)
+
+        self.audio_page.set_busy(False)
+        self.export_page.set_busy(False)
+        self.tuning_page.set_busy(False)
 
     def closeEvent(self, event):
 
