@@ -37,3 +37,5 @@ Reference environment: Python 3.13.5, Linux x86_64. This is an inventory of inst
 | threadpoolctl | 3.8.0 | BSD-3-Clause |
 | typing_extensions | 4.16.0 | PSF-2.0 |
 | urllib3 | 2.8.0 | MIT |
+
+Batch 04: the minimal lock excludes the PySide6 metapackage, Addons, PDF and WebEngine. The table above records the historical full environment; Essentials and Shiboken remain required.

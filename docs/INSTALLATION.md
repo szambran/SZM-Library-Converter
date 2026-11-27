@@ -16,3 +16,5 @@ OPENBLAS_NUM_THREADS=1 python -m szm_converter.gui.main
 ```
 
 Install/remove the desktop launcher with `bash scripts/install-desktop.sh` / `bash scripts/uninstall-desktop.sh`. Removing the launcher does not remove libraries or preferences. The checkout must remain in place for the launcher to work. Decent Sampler is separate software.
+
+Batch 04 validated an Essentials-only installation in an isolated checkout on the reference machine. Existing development environments may retain extra Qt packages; a fresh installation uses the minimal lock.

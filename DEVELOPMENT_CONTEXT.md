@@ -222,3 +222,7 @@ Adjuntar este documento y, si es necesario, los archivos de código relevantes o
 ## Actualización v0.9 — Batch 03
 
 La etiqueta v0.8 corresponde al commit 1cdc3793c2ac418b4fda5752871c9c7a4952bc3c; 278 pruebas. Los párrafos anteriores sobre cierre pendiente son históricos y quedan superados. Batch 01: 305 pruebas; Batch 02: 306 pruebas, instalador candidato y auditoría. Batch 03: GPL-3.0-or-later, documentación y protección de informes. Pendientes: instalación limpia, Qt mínimo, validación musical, derechos de recursos, privacidad Git y cierre v0.9. No se ha publicado en GitHub.
+
+## Batch 04
+
+Qt Essentials validado en instalación aislada; requisitos mínimos actualizados. Generador original de 36 WAV verificado por SHA-256, formato y frecuencia. Pendiente validación musical en Decent Sampler y cierre v0.9.

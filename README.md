@@ -21,3 +21,7 @@ See [installation](docs/INSTALLATION.md) and [user guide](docs/USER_GUIDE.md). T
 SZM Library Converter source code is licensed under GNU GPL version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). Third-party dependencies retain their own licenses. This grant does not cover third-party samples or artwork. Converted instruments retain the rights applicable to their contents.
 
 See [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [third-party licenses](docs/THIRD_PARTY_LICENSES.md) and [contributing](CONTRIBUTING.md).
+
+## Synthetic demo
+
+Run `python scripts/generate_demo.py output/SZM-Demo` with a new destination. The 36 original calibration tones cover MIDI 60–71 in three layers (-20, 0, +20 cents). Review mapping and tuning before export.
