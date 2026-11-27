@@ -36,9 +36,10 @@ from .audio_backend import analyze_audio
 from .audio_page import AudioPage
 from .tuning_backend import analyze_tuning
 from .tuning_page import TuningPage
+from .tuning_approval import prepare_approved_decisions
 
 
-VERSION = "0.7.4"
+VERSION = "0.7.5"
 
 
 def label(text, style=None):
@@ -179,6 +180,10 @@ class MainWindow(QMainWindow):
         self.export_page = ExportPage()
         self.export_page.requested.connect(self.start_export)
         self.pages.addWidget(self.export_page)
+
+        self.tuning_page.approvals_changed.connect(
+            self.tuning_approvals_changed
+        )
 
         for title, description in descriptions[5:]:
 
@@ -878,7 +883,8 @@ class MainWindow(QMainWindow):
         worker.deleteLater()
 
     def start_export(
-        self, source, destination, package, sustain=False
+        self, source, destination, package,
+        sustain=False, tuned=False
     ):
 
         if self.worker is not None:
@@ -901,6 +907,38 @@ class MainWindow(QMainWindow):
             or not self.audio_result["summary"]["ready_for_sustain"]
         ):
             return
+
+        approved_files = None
+        tuning_snapshot = None
+
+        if tuned:
+
+            if (
+                self.analysis_result["mode"] != "acoustic"
+                or self.tuning_result is None
+                or not self.tuning_page.approved_files
+            ):
+                return
+
+            try:
+
+                approval = prepare_approved_decisions(
+                    self.tuning_result,
+                    sorted(self.tuning_page.approved_files)
+                )
+
+                approved_files = approval["approved_files"]
+                tuning_snapshot = deepcopy(self.tuning_result)
+
+            except (ValueError, KeyError, TypeError) as error:
+
+                QMessageBox.warning(
+                    self,
+                    "Invalid tuning approvals",
+                    str(error)
+                )
+
+                return
 
         self.export_result = None
 
@@ -935,6 +973,8 @@ class MainWindow(QMainWindow):
                     deepcopy(self.audio_result)
                     if sustain else None
                 ),
+                tuning_result=tuning_snapshot,
+                approved_files=approved_files,
                 parent=self
             )
 
@@ -1034,6 +1074,25 @@ class MainWindow(QMainWindow):
         worker = self.worker
         self.worker = None
         worker.deleteLater()
+
+    def tuning_approvals_changed(self, filenames):
+
+        count = 0
+
+        if filenames and self.tuning_result is not None:
+
+            try:
+                approval = prepare_approved_decisions(
+                    self.tuning_result,
+                    filenames
+                )
+
+                count = len(approval["approved_files"])
+
+            except (ValueError, KeyError, TypeError):
+                count = 0
+
+        self.export_page.set_tuned_available(count)
 
     def clear_tuning(self):
 

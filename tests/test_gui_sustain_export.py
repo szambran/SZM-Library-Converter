@@ -118,6 +118,250 @@ class TestGuiSustainExport(unittest.TestCase):
             list(self.parent.iterdir()), []
         )
 
+
+    def tuning_fixture(self):
+
+        return {
+            "mode": "advisory",
+            "source": str(self.source),
+            "mapping": deepcopy(self.mapping),
+            "manifest": deepcopy(self.audio["manifest"]),
+            "integrity": {
+                "valid": True,
+                "checked": 1,
+                "errors": []
+            },
+            "samples": [{
+                "file": self.filename,
+                "mapped_midi": 69,
+                "reference_midi": 69,
+                "action": "propose",
+                "suggested_correction_cents": 20.0,
+                "applied_correction_cents": 0.0
+            }]
+        }
+
+    def export_tuning(self, tuning, approved, audio=None,
+                      package=True):
+
+        return export_acoustic(
+            self.source,
+            self.mapping,
+            self.parent,
+            create_package=package,
+            audio_result=audio,
+            tuning_result=tuning,
+            approved_files=approved
+        )
+
+    def test_tuned_package(self):
+
+        result = self.export_tuning(
+            self.tuning_fixture(),
+            [self.filename]
+        )
+
+        self.assertEqual(result["tuned"]["corrections"], 1)
+        self.assertEqual(result["tuned"]["approved_samples"], 1)
+        self.assertTrue(result["source_integrity"]["valid"])
+
+        with zipfile.ZipFile(result["package"]) as archive:
+
+            self.assertIsNone(archive.testzip())
+
+            names = archive.namelist()
+
+            self.assertEqual(
+                sum(n.endswith(".dspreset") for n in names), 3
+            )
+
+            self.assertEqual(
+                sum(n.endswith(".wav") for n in names), 1
+            )
+
+            for kind, expected in (
+                ("Natural", 0.0),
+                ("Fast", 0.0),
+                ("Tuned", 0.2)
+            ):
+
+                name = next(
+                    n for n in names
+                    if n.endswith(f" {kind}.dspreset")
+                )
+
+                sample = ET.fromstring(
+                    archive.read(name)
+                ).find(".//sample")
+
+                self.assertAlmostEqual(
+                    float(sample.get("tuning", "0")),
+                    expected
+                )
+
+    def test_tuned_and_sustain_package(self):
+
+        result = self.export_tuning(
+            self.tuning_fixture(),
+            [self.filename],
+            audio=self.audio
+        )
+
+        self.assertEqual(result["tuned"]["corrections"], 1)
+        self.assertEqual(result["sustain"]["loops_applied"], 1)
+
+        with zipfile.ZipFile(result["package"]) as archive:
+
+            self.assertIsNone(archive.testzip())
+
+            names = archive.namelist()
+
+            self.assertEqual(
+                sum(n.endswith(".dspreset") for n in names), 4
+            )
+
+            self.assertEqual(
+                sum(n.endswith(".wav") for n in names), 1
+            )
+
+            sustain = ET.fromstring(
+                archive.read("Reference Sustain.dspreset")
+            ).find(".//sample")
+
+            tuned = ET.fromstring(
+                archive.read("Reference Tuned.dspreset")
+            ).find(".//sample")
+
+            self.assertEqual(
+                sustain.get("loopEnabled"), "true"
+            )
+
+            self.assertNotEqual(
+                tuned.get("loopEnabled"), "true"
+            )
+
+            self.assertAlmostEqual(
+                float(sustain.get("tuning", "0")), 0.0
+            )
+
+            self.assertAlmostEqual(
+                float(tuned.get("tuning", "0")), 0.2
+            )
+
+            self.assertEqual(
+                sustain.get("path"), tuned.get("path")
+            )
+
+    def test_tuned_without_package(self):
+
+        result = self.export_tuning(
+            self.tuning_fixture(),
+            [self.filename],
+            package=False
+        )
+
+        self.assertIsNone(result["package"])
+        self.assertTrue(
+            Path(result["tuned"]["preset"]).is_file()
+        )
+
+    def test_tuned_unknown_approval(self):
+
+        with self.assertRaises(ValueError):
+
+            self.export_tuning(
+                self.tuning_fixture(),
+                ["Unknown.wav"]
+            )
+
+        self.assert_no_output()
+
+    def test_tuned_missing_approval(self):
+
+        with self.assertRaises(ValueError):
+
+            self.export_tuning(
+                self.tuning_fixture(), []
+            )
+
+        self.assert_no_output()
+
+    def test_tuned_missing_analysis(self):
+
+        with self.assertRaisesRegex(
+            ValueError, "Missing tuning analysis"
+        ):
+
+            self.export_tuning(
+                None, [self.filename]
+            )
+
+        self.assert_no_output()
+
+    def test_tuned_source_mismatch(self):
+
+        tuning = self.tuning_fixture()
+        tuning["source"] = str(self.root)
+
+        with self.assertRaisesRegex(
+            ValueError, "Tuning source mismatch"
+        ):
+
+            self.export_tuning(
+                tuning, [self.filename]
+            )
+
+        self.assert_no_output()
+
+    def test_tuned_mapping_mismatch(self):
+
+        tuning = self.tuning_fixture()
+        tuning["mapping"]["library"] = "Different"
+
+        with self.assertRaisesRegex(
+            ValueError, "Tuning mapping mismatch"
+        ):
+
+            self.export_tuning(
+                tuning, [self.filename]
+            )
+
+        self.assert_no_output()
+
+    def test_tuned_changed_source(self):
+
+        tuning = self.tuning_fixture()
+
+        with (self.source / self.filename).open("ab") as file:
+            file.write(b"changed")
+
+        with self.assertRaisesRegex(
+            ValueError, "Source fingerprints differ"
+        ):
+
+            self.export_tuning(
+                tuning, [self.filename]
+            )
+
+        self.assert_no_output()
+
+    def test_tuned_reference_mismatch(self):
+
+        tuning = self.tuning_fixture()
+
+        tuning["samples"][0]["mapped_midi"] = 70
+        tuning["samples"][0]["reference_midi"] = 70
+
+        with self.assertRaisesRegex(
+            ValueError, "Tuning root note mismatch"
+        ):
+
+            self.export_tuning(
+                tuning, [self.filename]
+            )
+
+        self.assert_no_output()
+
     def test_sustain_package(self):
 
         result = self.export(self.audio)

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 
 class ExportPage(QWidget):
 
-    requested = Signal(object, object, bool, bool)
+    requested = Signal(object, object, bool, bool, bool)
 
     def __init__(self, parent=None):
 
@@ -31,6 +31,8 @@ class ExportPage(QWidget):
         self.source = None
         self.busy = False
         self.sustain_available = False
+        self.tuned_available = False
+        self.approved_count = 0
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -101,6 +103,17 @@ class ExportPage(QWidget):
         self.sustain.setEnabled(False)
         form.addWidget(self.sustain)
 
+        self.tuned = QCheckBox("Include Tuned preset")
+        self.tuned.setChecked(False)
+        self.tuned.setEnabled(False)
+        form.addWidget(self.tuned)
+
+        self.tuned_summary = QLabel(
+            "No approved tuning corrections"
+        )
+        self.tuned_summary.setObjectName("Muted")
+        form.addWidget(self.tuned_summary)
+
         self.package = QCheckBox("DSLibrary package")
         self.package.setChecked(True)
         form.addWidget(self.package)
@@ -155,6 +168,27 @@ class ExportPage(QWidget):
             and not self.busy
         )
 
+        self.tuned.setEnabled(
+            self.tuned_available
+            and self.source is not None
+            and not self.busy
+        )
+
+    def set_tuned_available(self, count):
+
+        self.approved_count = count
+        self.tuned_available = count > 0
+
+        self.tuned.setChecked(False)
+
+        self.tuned_summary.setText(
+            f"{count} approved tuning corrections"
+            if count else
+            "No approved tuning corrections"
+        )
+
+        self.refresh()
+
     def set_sustain_available(self, available):
 
         self.sustain_available = bool(available)
@@ -166,6 +200,7 @@ class ExportPage(QWidget):
 
     def clear(self):
 
+        self.set_tuned_available(0)
         self.set_sustain_available(False)
 
         self.preset.setText("Decent Sampler preset")
@@ -179,6 +214,7 @@ class ExportPage(QWidget):
 
     def set_source(self, source, acoustic=False):
 
+        self.set_tuned_available(0)
         self.set_sustain_available(False)
         self.source = Path(source)
         if acoustic:
@@ -219,5 +255,6 @@ class ExportPage(QWidget):
             self.source,
             Path(self.destination.text()),
             self.package.isChecked(),
-            self.sustain.isChecked()
+            self.sustain.isChecked(),
+            self.tuned.isChecked()
         )

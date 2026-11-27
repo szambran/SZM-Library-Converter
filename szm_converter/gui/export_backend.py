@@ -49,7 +49,8 @@ def export_library(source, parent, create_package=True):
 
 
 def export_acoustic(source, mapping, parent,
-                    create_package=True, audio_result=None):
+                    create_package=True, audio_result=None,
+                    tuning_result=None, approved_files=None):
 
     import re
     import json
@@ -63,6 +64,10 @@ def export_acoustic(source, mapping, parent,
         safe_source
     )
     from szm_converter.onset import analyze_onset
+    from szm_converter.tuning_export import export_tuned
+    from szm_converter.gui.tuning_approval import (
+        prepare_approved_decisions
+    )
     from szm_converter.sustain import (
         create_sustain,
         validate_loop
@@ -140,6 +145,56 @@ def export_acoustic(source, mapping, parent,
 
         manifest = build_manifest(source, filenames)
 
+    approval = None
+
+    if tuning_result is not None:
+
+        if Path(tuning_result["source"]).resolve() != source:
+            raise ValueError("Tuning source mismatch")
+
+        if tuning_result["mapping"] != mapping:
+            raise ValueError("Tuning mapping mismatch")
+
+        tuning_manifest = tuning_result["manifest"]
+
+        if set(tuning_manifest["files"]) != set(filenames):
+            raise ValueError("Tuning manifest mismatch")
+
+        if tuning_manifest != manifest:
+            raise ValueError(
+                "Source fingerprints differ from tuning analysis"
+            )
+
+        approval = prepare_approved_decisions(
+            tuning_result,
+            approved_files if approved_files is not None else []
+        )
+
+        references = {}
+
+        for zone in zones:
+
+            filename = zone["file"]
+            midi = zone["root_note"]
+
+            if filename in references:
+                if references[filename] != midi:
+                    raise ValueError(
+                        "Conflicting reference notes"
+                    )
+
+            references[filename] = midi
+
+        for decision in approval["decisions"]:
+
+            if decision["reference_midi"] != references[
+                decision["file"]
+            ]:
+                raise ValueError("Tuning root note mismatch")
+
+    elif approved_files:
+        raise ValueError("Missing tuning analysis")
+
     def check_integrity():
 
         result = verify_manifest(source, manifest)
@@ -189,6 +244,7 @@ def export_acoustic(source, mapping, parent,
 
     conversion = None
     sustain = None
+    tuned = None
     packaging = None
 
     try:
@@ -264,13 +320,97 @@ def export_acoustic(source, mapping, parent,
             if sustain["loops_applied"] != len(zones):
                 raise ValueError("Incomplete Sustain preset")
 
+        if approval is not None:
+
+            original_decisions = {
+                decision["file"]: decision
+                for decision in approval["decisions"]
+            }
+
+            converted_decisions = {}
+
+            for sample in conversion["samples"]:
+
+                original = original_decisions[
+                    sample["file"]
+                ]
+
+                output_file = sample["output_file"]
+
+                decision = {
+                    **original,
+                    "file": output_file
+                }
+
+                if output_file in converted_decisions:
+
+                    if converted_decisions[output_file] != decision:
+                        raise ValueError(
+                            "Conflicting converted tuning decisions"
+                        )
+
+                converted_decisions[output_file] = decision
+
+            converted_manifest = build_manifest(
+                destination,
+                sorted(converted_decisions)
+            )
+
+            natural = (
+                destination / f"{name} Natural.dspreset"
+            )
+
+            target = (
+                destination / f"{name} Tuned.dspreset"
+            )
+
+            expected_corrections = sum(
+                original_decisions[zone["file"]]["action"]
+                == "propose"
+                for zone in zones
+            )
+
+            check_integrity()
+
+            tuned = export_tuned(
+                natural,
+                target,
+                converted_manifest,
+                list(converted_decisions.values()),
+                approved=True
+            )
+
+            if tuned["zones"] != len(zones):
+                raise ValueError("Incomplete Tuned preset")
+
+            if tuned["corrections"] != expected_corrections:
+                raise ValueError(
+                    "Incorrect number of tuning corrections"
+                )
+
+            if not verify_manifest(
+                destination, converted_manifest
+            )["valid"]:
+                raise ValueError(
+                    "Converted samples changed during tuning export"
+                )
+
+            tuned["approved_files"] = approval["approved_files"]
+            tuned["approved_samples"] = len(
+                approval["approved_files"]
+            )
+            tuned["applied_zones"] = tuned["corrections"]
+            tuned["approved_corrections"] = approval["corrections"]
+            tuned["source_audio_modified"] = False
+
         integrity = check_integrity()
 
         report = {
-            "export_version": "0.7.3",
+            "export_version": "0.7.5",
             "source": str(source),
             "source_integrity": integrity,
-            "sustain": sustain
+            "sustain": sustain,
+            "tuned": tuned
         }
 
         with (destination / "audio-export-report.json").open(
@@ -303,6 +443,7 @@ def export_acoustic(source, mapping, parent,
         "package": str(package) if create_package else None,
         "conversion": conversion,
         "sustain": sustain,
+        "tuned": tuned,
         "source_integrity": integrity,
         "packaging": packaging
     }
