@@ -42,7 +42,7 @@ from .tuning_page import TuningPage
 from .tuning_approval import prepare_approved_decisions
 
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 
 ICON_PATH = (
     Path(__file__).resolve().parents[2]

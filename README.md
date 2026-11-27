@@ -2,7 +2,7 @@
 
 A local Linux tool for analyzing sample libraries and converting supported WAV collections and SFZ instruments to Decent Sampler presets and DSLibrary packages.
 
-**Development status:** v0.9 in preparation; last released version v0.8. Reference platform: AV Linux / Debian 13, x86_64, Python 3.13.
+**Development status:** v0.9.0 validated release candidate; Git release pending. Reference platform: AV Linux / Debian 13, x86_64, Python 3.13.
 
 ## Features
 
@@ -14,7 +14,7 @@ A local Linux tool for analyzing sample libraries and converting supported WAV c
 
 ## Installation and use
 
-See [installation](docs/INSTALLATION.md) and [user guide](docs/USER_GUIDE.md). The simplified installer is a release candidate and still needs a clean-install test.
+See [installation](docs/INSTALLATION.md) and [user guide](docs/USER_GUIDE.md). The simplified installer passed a clean-install test on the reference platform.
 
 ## License
 

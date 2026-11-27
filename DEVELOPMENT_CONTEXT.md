@@ -226,3 +226,7 @@ La etiqueta v0.8 corresponde al commit 1cdc3793c2ac418b4fda5752871c9c7a4952bc3c;
 ## Batch 04
 
 Qt Essentials validado en instalación aislada; requisitos mínimos actualizados. Generador original de 36 WAV verificado por SHA-256, formato y frecuencia. Pendiente validación musical en Decent Sampler y cierre v0.9.
+
+## Candidato v0.9.0
+
+Batch 05 automático y revisión manual aprobados. SZM-v090-001: refinamiento de fase Sustain cuando falla la búsqueda original; regresión cromática incorporada (313 pruebas). Base a034536. Cierre Git pendiente; no se ha creado etiqueta.
