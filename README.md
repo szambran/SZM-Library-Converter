@@ -2,7 +2,7 @@
 
 A local Linux tool for analyzing sample libraries and converting supported WAV collections and SFZ instruments to Decent Sampler presets and DSLibrary packages.
 
-**Development status:** v0.9.0 validated release candidate; Git release pending. Reference platform: AV Linux / Debian 13, x86_64, Python 3.13.
+**Development status:** v0.9.0 validated and tagged locally; v1.0 publication in preparation. Reference platform: AV Linux / Debian 13, x86_64, Python 3.13.
 
 ## Features
 
@@ -25,3 +25,9 @@ See [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [third-p
 ## Synthetic demo
 
 Run `python scripts/generate_demo.py output/SZM-Demo` with a new destination. The 36 original calibration tones cover MIDI 60–71 in three layers (-20, 0, +20 cents). Review mapping and tuning before export.
+
+## Quick start
+
+On the reference Linux platform, from the project directory, run `bash scripts/install-linux.sh --install` to create or reuse the virtual environment, install locked dependencies, run tests and install the desktop launcher. This step requires network access. To launch manually, run `.venv/bin/python -m szm_converter.gui.main`.
+
+The reference configuration passed 313 automated tests and 12 manual musical checks. Other distributions and Python versions are not yet certified. No third-party sample libraries are included.

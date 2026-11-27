@@ -17,3 +17,12 @@ reports/
 *.nkr
 *.dspreset
 *.dslibrary
+
+# Local publication and credential artifacts
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+SZM-v100-preflight-*.json
+SZM-v100-publication-audit.txt

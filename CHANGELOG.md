@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.9.0 — validated release candidate
+## v0.9.0 — 2026-11-27
 - Filesystem destination checks and recovery of interrupted exports.
 - Mapping symlink regression and exclusive analyzer reports.
 - Candidate Linux installer, dependency inventory and documentation.

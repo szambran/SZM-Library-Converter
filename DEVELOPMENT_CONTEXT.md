@@ -206,13 +206,13 @@ Modificados: gui/main.py y gui/export_page.py (bajo szm_converter/). La auditor�
 
 ## Versionado y hoja de ruta
 
-La versión visible de GUI es 0.8.0-dev antes del cierre. Objetivo 0.8.0, etiqueta v0.8. No cambiar automáticamente export_version 0.7.5 ni VERSION 0.7.5 de tuning_approval.py; los componentes tienen sus propias referencias de versión y no se modificaron sus motores en esta etapa. Sustain report version 0.3.1 y tuning_export_version 0.3.6.
+Registro histórico: la GUI estaba en desarrollo antes del cierre de v0.8. Versión final 0.8.0, etiqueta v0.8. No cambiar automáticamente export_version 0.7.5 ni VERSION 0.7.5 de tuning_approval.py; los componentes tienen sus propias referencias de versión y no se modificaron sus motores en esta etapa. Sustain report version 0.3.1 y tuning_export_version 0.3.6.
 
 Hitos cerrados: v0.1 análisis, v0.2 conversión, v0.3 acústica/afinación, v0.4 DSLibrary, v0.5 SFZ, v0.6 GUI Qt, v0.7.1 análisis Sustain, v0.7.2 waveform, v0.7.3 exportación Sustain, v0.7.4 afinación gráfica, v0.7.5 correcciones aprobadas. 11/14 hitos (78.6%, por conteo, no esfuerzo).
 
-v0.8: integración de escritorio y preferencias; ocho de nueve etapas completadas. Pendiente incorporar este documento, actualizar versión GUI, ejecutar pruebas, revisar staging, commit, etiqueta y estado limpio. No inventar hash de release.
+v0.8: integración de escritorio y preferencias, cerrada en 1cdc379; 278 pruebas superadas.
 
-v0.9: integración y documentación; preparar README, instrucciones de instalación y uso, limitaciones, revisión de dependencias, licencia y preparación de distribución. Alcance detallado por acordar. v1.0: publicación GitHub tras revisión de licencia, contenidos y seguridad; no publicar muestras o gráficos sin autorización.
+v0.9: integración y documentación cerrada en 239c63f, etiqueta v0.9; 313 pruebas y 12 comprobaciones musicales superadas. v1.0: publicación GitHub tras revisión de licencia, contenidos y seguridad; no publicar muestras o gráficos sin autorización.
 
 ## Retomar en otra conversación
 
@@ -230,3 +230,7 @@ Qt Essentials validado en instalación aislada; requisitos mínimos actualizados
 ## Candidato v0.9.0
 
 Batch 05 automático y revisión manual aprobados. SZM-v090-001: refinamiento de fase Sustain cuando falla la búsqueda original; regresión cromática incorporada (313 pruebas). Base a034536. Cierre Git pendiente; no se ha creado etiqueta.
+
+## Preparación pública v1.0
+
+PUB-001: referencias documentales históricas aclaradas. PUB-002: el titular autorizó conservar la identidad Git y el historial íntegro. No reescribir commits ni etiquetas. Derechos de distribución pendientes de confirmación. Publicación aún no realizada.
