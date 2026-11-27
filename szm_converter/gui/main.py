@@ -31,9 +31,10 @@ from .backend import analyze_source
 from .mapping import MappingPage
 from .export_page import ExportPage
 from .export_backend import export_library
+from .acoustic_backend import analyze_acoustic
 
 
-VERSION = "0.6.4"
+VERSION = "0.6.5"
 
 
 def label(text, style=None):
@@ -341,6 +342,9 @@ class MainWindow(QMainWindow):
 
         self.source = None
         self.analysis_result = None
+        self.acoustic_button.setEnabled(False)
+        self.acoustic_policy.setEnabled(False)
+        self.acoustic_summary.setText("Acoustic analysis pending")
         self.analysis_view.clear()
         self.analyze_button.setEnabled(False)
         self.source_field.clear()
@@ -380,6 +384,9 @@ class MainWindow(QMainWindow):
         self.progress.setValue(0)
         self.source = Path(selected)
         self.analysis_result = None
+        self.acoustic_button.setEnabled(False)
+        self.acoustic_policy.setEnabled(False)
+        self.acoustic_summary.setText("Acoustic analysis pending")
         self.analysis_view.clear()
         self.analyze_button.setEnabled(True)
 
@@ -408,6 +415,34 @@ class MainWindow(QMainWindow):
             "Source inventory and imported mapping",
             "Muted"
         ))
+
+        self.acoustic_policy = QComboBox()
+        self.acoustic_policy.addItem(
+            "Strict - review alternatives", "strict"
+        )
+        self.acoustic_policy.addItem(
+            "Prefer matching NDX files", "prefer-ndx"
+        )
+        self.acoustic_policy.setFixedHeight(40)
+        self.acoustic_policy.setEnabled(False)
+        layout.addWidget(self.acoustic_policy)
+
+        self.acoustic_button = QPushButton(
+            "Analyze Acoustic Pitch"
+        )
+        self.acoustic_button.setObjectName("Primary")
+        self.acoustic_button.setFixedHeight(40)
+        self.acoustic_button.setEnabled(False)
+        self.acoustic_button.clicked.connect(
+            self.start_acoustic
+        )
+        layout.addWidget(self.acoustic_button)
+
+        self.acoustic_summary = label(
+            "Acoustic analysis pending", "Muted"
+        )
+        self.acoustic_summary.setWordWrap(True)
+        layout.addWidget(self.acoustic_summary)
 
         self.analysis_view = QPlainTextEdit()
         self.analysis_view.setReadOnly(True)
@@ -438,6 +473,9 @@ class MainWindow(QMainWindow):
             return
 
         self.analysis_result = None
+        self.acoustic_button.setEnabled(False)
+        self.acoustic_policy.setEnabled(False)
+        self.acoustic_summary.setText("Acoustic analysis pending")
         self.analysis_view.clear()
         self.mapping_page.clear()
 
@@ -516,6 +554,144 @@ class MainWindow(QMainWindow):
         self.worker = None
         worker.deleteLater()
 
+        available = (
+            self.source is not None
+            and self.mode.currentIndex() == 0
+            and self.analysis_result is not None
+        )
+
+        self.acoustic_button.setEnabled(available)
+        self.acoustic_policy.setEnabled(available)
+
+        if available and self.analysis_result["mode"] == "audio":
+            self.acoustic_summary.setText(
+                "Inventory ready | Acoustic analysis available"
+            )
+
+    def start_acoustic(self):
+
+        if self.worker is not None or self.source is None:
+            return
+
+        if self.mode.currentIndex() != 0:
+            return
+
+        policy = self.acoustic_policy.currentData()
+
+        self.analysis_result = None
+        self.mapping_page.clear()
+        self.export_page.clear()
+
+        self.acoustic_button.setEnabled(False)
+        self.acoustic_policy.setEnabled(False)
+        self.pages.widget(0).setEnabled(False)
+
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+
+        self.acoustic_summary.setText(
+            "Analyzing acoustic pitch..."
+        )
+
+        self.analysis_view.setPlainText(
+            "Acoustic analysis running..."
+        )
+
+        self.statusBar().showMessage(
+            "Acoustic analysis running..."
+        )
+
+        self.worker = Worker(
+            analyze_acoustic,
+            self.source,
+            policy=policy,
+            report_progress=True,
+            parent=self
+        )
+
+        self.worker.progress.connect(
+            self.acoustic_progress
+        )
+
+        self.worker.completed.connect(
+            self.acoustic_completed
+        )
+
+        self.worker.failed.connect(
+            self.acoustic_failed
+        )
+
+        self.worker.finished.connect(
+            self.analysis_finished
+        )
+
+        self.worker.start()
+
+    def acoustic_progress(self, current, total, filename):
+
+        self.progress.setValue(
+            min(99, int(current * 100 / max(1, total)))
+        )
+
+        self.acoustic_summary.setText(
+            f"Analyzing sample {current}/{total}"
+        )
+
+        self.statusBar().showMessage(
+            f"{current}/{total} | {filename}"
+        )
+
+    def acoustic_completed(self, result):
+
+        pitch = result["report"]["pitch_summary"]
+        mapping = result["mapping"]
+        summary = mapping["summary"]
+
+        self.acoustic_summary.setText(
+            f"Samples: {pitch['analyzed_samples']} | "
+            f"Stable: {pitch['stable_candidates']} | "
+            f"Notes: {pitch['acoustic_note_count']} | "
+            f"Zones: {summary['mapped_zones']} | "
+            f"Alternatives: {summary['alternative_samples']} | "
+            f"Review: {summary['review_items']}"
+        )
+
+        self.analysis_view.setPlainText(
+            json.dumps(
+                {
+                    "pitch_summary": pitch,
+                    "mapping": mapping
+                },
+                indent=2,
+                ensure_ascii=False
+            )
+        )
+
+        if mapping["status"] == "ready_for_preview":
+
+            self.mapping_page.set_zones(mapping["zones"])
+
+            self.statusBar().showMessage(
+                "Acoustic analysis completed | Mapping ready"
+            )
+
+        else:
+
+            self.mapping_page.clear()
+
+            self.statusBar().showMessage(
+                "Acoustic analysis completed | Review required"
+            )
+
+        self.analysis_result = result
+
+    def acoustic_failed(self, error):
+
+        self.acoustic_summary.setText(
+            "Acoustic analysis failed"
+        )
+
+        self.analysis_failed(error)
 
     def start_export(self, source, destination, package):
 

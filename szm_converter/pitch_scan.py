@@ -14,47 +14,27 @@ from .pitch import analyze_pitch
 VERSION = "0.1.2"
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="SZM Acoustic Library Scanner"
-    )
+def scan_library(
+    source, layer=None, limit=None, progress=None
+):
+    """Analyze acoustic pitch without writing reports."""
 
-    parser.add_argument("source")
+    source = Path(source).expanduser().resolve()
 
-    parser.add_argument(
-        "--report",
-        default="reports/pitch-latest"
-    )
+    if layer not in (None, "low", "medium", "high"):
+        raise ValueError("Invalid layer")
 
-    parser.add_argument(
-        "--layer",
-        choices=["low", "medium", "high"]
-    )
-
-    parser.add_argument(
-        "--limit",
-        type=int
-    )
-
-    args = parser.parse_args()
-
-    source = Path(args.source).expanduser().resolve()
-    destination = Path(args.report).expanduser().resolve()
-
-    if destination == source or source in destination.parents:
-        parser.error("Reports must be outside source library.")
-
-    if args.limit is not None and args.limit < 1:
-        parser.error("--limit must be positive.")
+    if limit is not None and limit < 1:
+        raise ValueError("Limit must be positive")
 
     report = analyze_library(source)
 
     samples = report["samples"]
 
-    if args.layer:
+    if layer:
         samples = [
             s for s in samples
-            if s["layer_candidate"] == args.layer
+            if s["layer_candidate"] == layer
         ]
 
     samples.sort(
@@ -65,12 +45,8 @@ def main():
         )
     )
 
-    if args.limit:
-        samples = samples[:args.limit]
-
-    print()
-    print("SZM ACOUSTIC SCANNER", VERSION)
-    print("=" * 90)
+    if limit:
+        samples = samples[:limit]
 
     for i, sample in enumerate(samples, 1):
         path = source / sample["file"]
@@ -93,15 +69,8 @@ def main():
             else None
         )
 
-        print(
-            f"{i:3}/{len(samples):3} | "
-            f"{sample['file']:30} | "
-            f"{str(result['acoustic_note']):5} | "
-            f"MIDI {str(midi):4} | "
-            f"{str(result['tuning_cents']):7} ct | "
-            f"{result['pitch_status']}",
-            flush=True
-        )
+        if progress is not None:
+            progress(i, len(samples), sample)
 
     stable = [
         s for s in samples
@@ -139,6 +108,65 @@ def main():
             if s["filename_midi_difference"] is not None
         ))
     }
+
+    return report
+
+
+def print_progress(i, total, sample):
+    print(
+        f"{i:3}/{total:3} | "
+        f"{sample['file']:30} | "
+        f"{str(sample['acoustic_note']):5} | "
+        f"MIDI {str(sample['acoustic_midi']):4} | "
+        f"{str(sample['tuning_cents']):7} ct | "
+        f"{sample['pitch_status']}",
+        flush=True
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="SZM Acoustic Library Scanner"
+    )
+
+    parser.add_argument("source")
+
+    parser.add_argument(
+        "--report",
+        default="reports/pitch-latest"
+    )
+
+    parser.add_argument(
+        "--layer",
+        choices=["low", "medium", "high"]
+    )
+
+    parser.add_argument(
+        "--limit",
+        type=int
+    )
+
+    args = parser.parse_args()
+
+    source = Path(args.source).expanduser().resolve()
+    destination = Path(args.report).expanduser().resolve()
+
+    if destination == source or source in destination.parents:
+        parser.error("Reports must be outside source library.")
+
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit must be positive.")
+
+    print()
+    print("SZM ACOUSTIC SCANNER", VERSION)
+    print("=" * 90)
+
+    report = scan_library(
+        source,
+        layer=args.layer,
+        limit=args.limit,
+        progress=print_progress
+    )
 
     output = save_reports(report, destination)
 
