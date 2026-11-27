@@ -1,6 +1,7 @@
 """SZM Library Converter desktop application."""
 
 import sys
+import json
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -19,13 +20,17 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QComboBox,
     QFileDialog,
-    QProgressBar
+    QProgressBar,
+    QPlainTextEdit,
+    QMessageBox
 )
 
 from .theme import STYLESHEET
+from .worker import Worker
+from .backend import analyze_source
 
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 
 
 def label(text, style=None):
@@ -45,6 +50,8 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.source = None
+        self.worker = None
+        self.analysis_result = None
 
         self.setWindowTitle(
             f"SZM Library Converter - v{VERSION}"
@@ -146,7 +153,9 @@ class MainWindow(QMainWindow):
             )
         ]
 
-        for title, description in descriptions:
+        self.pages.addWidget(self.analysis_page())
+
+        for title, description in descriptions[1:]:
 
             self.pages.addWidget(
                 self.placeholder_page(title, description)
@@ -270,8 +279,8 @@ class MainWindow(QMainWindow):
         self.analyze_button.setObjectName("Primary")
         self.analyze_button.setEnabled(False)
 
-        self.analyze_button.setToolTip(
-            "Analysis engine integration pending"
+        self.analyze_button.clicked.connect(
+            self.start_analysis
         )
 
         layout.addWidget(self.analyze_button)
@@ -311,6 +320,9 @@ class MainWindow(QMainWindow):
     def reset_source(self):
 
         self.source = None
+        self.analysis_result = None
+        self.analysis_view.clear()
+        self.analyze_button.setEnabled(False)
         self.source_field.clear()
 
         self.source_info.setText(
@@ -344,6 +356,9 @@ class MainWindow(QMainWindow):
             return
 
         self.source = Path(selected)
+        self.analysis_result = None
+        self.analysis_view.clear()
+        self.analyze_button.setEnabled(True)
 
         self.source_field.setText(str(self.source))
 
@@ -352,8 +367,136 @@ class MainWindow(QMainWindow):
         )
 
         self.statusBar().showMessage(
-            "Source selected | Ready for analysis integration"
+            "Source selected | Ready for analysis"
         )
+
+
+
+    def analysis_page(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        layout.addWidget(label(
+            "Library Analysis", "Heading"
+        ))
+
+        layout.addWidget(label(
+            "Source inventory and imported mapping",
+            "Muted"
+        ))
+
+        self.analysis_view = QPlainTextEdit()
+        self.analysis_view.setReadOnly(True)
+
+        self.analysis_view.setPlaceholderText(
+            "Analyze a library to display results."
+        )
+
+        self.analysis_view.setStyleSheet(
+            "QPlainTextEdit {"
+            "background: #24282f;"
+            "border: 1px solid #363b43;"
+            "padding: 12px;"
+            "font-family: monospace;"
+            "}"
+        )
+
+        layout.addWidget(self.analysis_view, 1)
+
+        return page
+
+    def start_analysis(self):
+
+        if self.source is None or self.worker is not None:
+            return
+
+        self.analysis_result = None
+        self.analysis_view.clear()
+
+        self.pages.widget(0).setEnabled(False)
+
+        self.progress.setRange(0, 0)
+
+        self.statusBar().showMessage(
+            "Analyzing library..."
+        )
+
+        self.navigation.setCurrentRow(1)
+
+        self.worker = Worker(
+            analyze_source,
+            self.source,
+            self.mode.currentIndex(),
+            parent=self
+        )
+
+        self.worker.completed.connect(
+            self.analysis_completed
+        )
+
+        self.worker.failed.connect(
+            self.analysis_failed
+        )
+
+        self.worker.finished.connect(
+            self.analysis_finished
+        )
+
+        self.worker.start()
+
+    def analysis_completed(self, result):
+
+        self.analysis_result = result
+
+        self.analysis_view.setPlainText(
+            json.dumps(
+                result["report"],
+                indent=2,
+                ensure_ascii=False
+            )
+        )
+
+        self.statusBar().showMessage(
+            "Analysis completed"
+        )
+
+    def analysis_failed(self, error):
+
+        self.analysis_view.setPlainText(error)
+
+        self.statusBar().showMessage(
+            "Analysis failed"
+        )
+
+    def analysis_finished(self):
+
+        self.progress.setRange(0, 100)
+
+        self.progress.setValue(
+            100 if self.analysis_result is not None else 0
+        )
+
+        self.pages.widget(0).setEnabled(True)
+
+        worker = self.worker
+        self.worker = None
+        worker.deleteLater()
+
+    def closeEvent(self, event):
+
+        if self.worker is not None:
+
+            QMessageBox.information(
+                self,
+                "Analysis running",
+                "Please wait until analysis finishes."
+            )
+
+            event.ignore()
+            return
+
+        super().closeEvent(event)
 
 
 def main():
