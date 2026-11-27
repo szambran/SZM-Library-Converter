@@ -8,7 +8,7 @@ Tus muestras. Tus instrumentos. Tu libertad.
 
 Herramienta local para Linux que analiza colecciones WAV e instrumentos SFZ compatibles y los convierte a presets Decent Sampler y paquetes DSLibrary.
 
-**Estado:** v0.9.0 validada y etiquetada localmente; publicación v1.0 en preparación. Plataforma de referencia: AV Linux / Debian 13, x86_64, Python 3.13.
+**Estado:** v1.0.0 — primera versión; validada localmente. CI remoto pendiente. Plataforma de referencia: AV Linux / Debian 13, x86_64, Python 3.13.
 
 ## Funciones
 
@@ -44,3 +44,27 @@ Usa un destino nuevo. Genera 36 tonos originales, MIDI 60–71, con tres capas (
 ## Licencia y seguridad
 
 Código bajo GPL-3.0-or-later ([LICENSE](LICENSE)). Las dependencias y contenidos de terceros conservan sus licencias. No incluye bibliotecas comerciales ni permite eludir DRM; no garantiza compatibilidad universal con Kontakt. Consulta [seguridad](docs/SECURITY.md), [dependencias](docs/THIRD_PARTY_LICENSES.md) y [contribuciones](CONTRIBUTING.md).
+
+## Origen del proyecto
+
+SZM nació de la necesidad de utilizar CHORIS de Rossignol Studio en Linux, sin depender de Kontakt. Su objetivo es facilitar el trabajo musical con muestras accesibles y autorizadas, sin modificar los originales. CHORIS no se incluye ni se afirma compatibilidad universal con Kontakt.
+
+## Capturas
+
+### Mapeo MIDI
+
+![Mapeo MIDI](img/02-midi-mapping.png)
+
+### Forma de onda y Sustain
+
+![Forma de onda y Sustain](img/03-waveform.png)
+
+### Afinación selectiva
+
+![Afinación selectiva](img/05-tuning.png)
+
+### Exportación
+
+![Exportación](img/06-export.png)
+
+El código, las imágenes propias y SZM-Demo se distribuyen bajo GPL-3.0-or-later.

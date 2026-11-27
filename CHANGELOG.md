@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.0
+
+- First public release preparation: bilingual documentation, official screenshots and GPL-3.0-or-later distribution.
+- Local validation: 313 automated tests and 12 musical checks on the reference platform.
+- Remote CI pending.
+
 ## v0.9.0 — 2026-11-27
 - Filesystem destination checks and recovery of interrupted exports.
 - Mapping symlink regression and exclusive analyzer reports.

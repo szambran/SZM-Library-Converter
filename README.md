@@ -6,7 +6,7 @@
 
 A local Linux tool for analyzing sample libraries and converting supported WAV collections and SFZ instruments to Decent Sampler presets and DSLibrary packages.
 
-**Development status:** v0.9.0 validated and tagged locally; v1.0 publication in preparation. Reference platform: AV Linux / Debian 13, x86_64, Python 3.13.
+**Development status:** v1.0.0 — first release; locally validated. Remote CI pending. Reference platform: AV Linux / Debian 13, x86_64, Python 3.13.
 
 ## Features
 
@@ -35,3 +35,27 @@ Run `python scripts/generate_demo.py output/SZM-Demo` with a new destination. Th
 On the reference Linux platform, from the project directory, run `bash scripts/install-linux.sh --install` to create or reuse the virtual environment, install locked dependencies, run tests and install the desktop launcher. This step requires network access. To launch manually, run `.venv/bin/python -m szm_converter.gui.main`.
 
 The reference configuration passed 313 automated tests and 12 manual musical checks. Other distributions and Python versions are not yet certified. No third-party sample libraries are included.
+
+## Project origins
+
+SZM began with the need to use Rossignol Studio’s CHORIS on Linux without relying on Kontakt. Its goal is to help musicians work with accessible, authorized samples without modifying originals. CHORIS is not included, and universal Kontakt compatibility is not claimed.
+
+## Screenshots
+
+### MIDI mapping
+
+![MIDI mapping](img/02-midi-mapping.png)
+
+### Waveform and sustain
+
+![Waveform and sustain](img/03-waveform.png)
+
+### Selective tuning
+
+![Selective tuning](img/05-tuning.png)
+
+### Export
+
+![Export](img/06-export.png)
+
+Code, original graphics, screenshots and SZM-Demo are licensed under GPL-3.0-or-later.

@@ -233,6 +233,10 @@ Batch 05 automático y revisión manual aprobados. SZM-v090-001: refinamiento de
 
 ## Preparación pública v1.0
 
-PUB-001: referencias documentales históricas aclaradas. PUB-002: el titular autorizó conservar la identidad Git y el historial íntegro. No reescribir commits ni etiquetas. Derechos de distribución pendientes de confirmación. Publicación aún no realizada.
+PUB-001: referencias documentales históricas aclaradas. PUB-002: el titular autorizó conservar la identidad Git y el historial íntegro. No reescribir commits ni etiquetas. Derechos de distribución posteriormente confirmados en el cierre v1.0.0. Publicación aún no realizada.
 
 Batch 06-D: identidad visual negra y dorada y lema aprobados; documentación bilingüe y CI preparados. Validación remota pendiente.
+
+## Cierre v1.0.0
+
+Batch 06-E completado: instalación limpia, 313 pruebas, 12 comprobaciones musicales y SHA-256 verificados. El titular autorizó distribuir código, icono, cabecera, capturas, identidad gráfica y SZM-Demo bajo GPL-3.0-or-later y confirmó los derechos necesarios. Autorizó conservar la identidad Git y el historial íntegro. Capturas v1.0.0 seleccionadas; las anteriores quedan locales. CI remoto y publicación pendientes.
