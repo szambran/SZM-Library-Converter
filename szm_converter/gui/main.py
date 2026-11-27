@@ -36,7 +36,7 @@ from .audio_backend import analyze_audio
 from .audio_page import AudioPage
 
 
-VERSION = "0.7.2"
+VERSION = "0.7.3"
 
 
 def label(text, style=None):
@@ -432,6 +432,9 @@ class MainWindow(QMainWindow):
         self.acoustic_policy.addItem(
             "Prefer matching NDX files", "prefer-ndx"
         )
+        self.acoustic_policy.currentIndexChanged.connect(
+            self.mapping_policy_changed
+        )
         self.acoustic_policy.setFixedHeight(40)
         self.acoustic_policy.setEnabled(False)
         layout.addWidget(self.acoustic_policy)
@@ -709,7 +712,35 @@ class MainWindow(QMainWindow):
 
         self.analysis_failed(error)
 
+    def mapping_policy_changed(self):
+
+        if self.worker is not None:
+            return
+
+        if (
+            self.analysis_result is not None
+            and self.analysis_result["mode"] == "acoustic"
+        ):
+
+            self.analysis_result = None
+            self.mapping_page.clear()
+            self.export_page.clear()
+            self.clear_audio()
+            self.analysis_view.clear()
+
+            self.acoustic_summary.setText(
+                "Policy changed | Repeat acoustic analysis"
+            )
+
+            self.progress.setValue(0)
+
+            self.statusBar().showMessage(
+                "Mapping invalidated | Analyze acoustic pitch again"
+            )
+
     def clear_audio(self):
+
+        self.export_page.set_sustain_available(False)
 
         self.audio_result = None
         self.audio_page.clear()
@@ -728,6 +759,7 @@ class MainWindow(QMainWindow):
             return
 
         self.audio_result = None
+        self.export_page.set_sustain_available(False)
         self.audio_page.clear_preview()
         self.audio_page.table.setRowCount(0)
         self.audio_page.set_busy(True)
@@ -793,6 +825,10 @@ class MainWindow(QMainWindow):
         self.audio_result = result
         self.audio_page.set_result(result)
 
+        self.export_page.set_sustain_available(
+            result["summary"]["ready_for_sustain"]
+        )
+
         self.statusBar().showMessage(
             "Audio analysis completed"
         )
@@ -833,9 +869,29 @@ class MainWindow(QMainWindow):
         self.worker = None
         worker.deleteLater()
 
-    def start_export(self, source, destination, package):
+    def start_export(
+        self, source, destination, package, sustain=False
+    ):
 
         if self.worker is not None:
+            return
+
+        from copy import deepcopy
+
+        if self.analysis_result is None:
+            return
+
+        if self.source is None:
+            return
+
+        if Path(source).resolve() != self.source.resolve():
+            return
+
+        if sustain and (
+            self.analysis_result["mode"] != "acoustic"
+            or self.audio_result is None
+            or not self.audio_result["summary"]["ready_for_sustain"]
+        ):
             return
 
         self.export_result = None
@@ -863,9 +919,13 @@ class MainWindow(QMainWindow):
             self.worker = Worker(
                 export_acoustic,
                 source,
-                self.analysis_result["mapping"],
+                deepcopy(self.analysis_result["mapping"]),
                 destination,
                 package,
+                audio_result=(
+                    deepcopy(self.audio_result)
+                    if sustain else None
+                ),
                 parent=self
             )
 

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 
 class ExportPage(QWidget):
 
-    requested = Signal(object, object, bool)
+    requested = Signal(object, object, bool, bool)
 
     def __init__(self, parent=None):
 
@@ -30,6 +30,7 @@ class ExportPage(QWidget):
 
         self.source = None
         self.busy = False
+        self.sustain_available = False
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -95,6 +96,11 @@ class ExportPage(QWidget):
         preset.setEnabled(False)
         form.addWidget(preset)
 
+        self.sustain = QCheckBox("Include Sustain preset")
+        self.sustain.setChecked(False)
+        self.sustain.setEnabled(False)
+        form.addWidget(self.sustain)
+
         self.package = QCheckBox("DSLibrary package")
         self.package.setChecked(True)
         form.addWidget(self.package)
@@ -143,7 +149,24 @@ class ExportPage(QWidget):
         self.browse.setEnabled(not self.busy)
         self.package.setEnabled(not self.busy)
 
+        self.sustain.setEnabled(
+            self.sustain_available
+            and self.source is not None
+            and not self.busy
+        )
+
+    def set_sustain_available(self, available):
+
+        self.sustain_available = bool(available)
+
+        if not available:
+            self.sustain.setChecked(False)
+
+        self.refresh()
+
     def clear(self):
+
+        self.set_sustain_available(False)
 
         self.preset.setText("Decent Sampler preset")
 
@@ -156,6 +179,7 @@ class ExportPage(QWidget):
 
     def set_source(self, source, acoustic=False):
 
+        self.set_sustain_available(False)
         self.source = Path(source)
         if acoustic:
             self.instrument.setText(
@@ -194,5 +218,6 @@ class ExportPage(QWidget):
         self.requested.emit(
             self.source,
             Path(self.destination.text()),
-            self.package.isChecked()
+            self.package.isChecked(),
+            self.sustain.isChecked()
         )

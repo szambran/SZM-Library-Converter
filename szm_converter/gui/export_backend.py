@@ -49,9 +49,13 @@ def export_library(source, parent, create_package=True):
 
 
 def export_acoustic(source, mapping, parent,
-                    create_package=True):
+                    create_package=True, audio_result=None):
 
     import re
+    import json
+    import shutil
+    import soundfile as sf
+    import xml.etree.ElementTree as ET
 
     from szm_converter.converter import (
         convert_library,
@@ -59,6 +63,14 @@ def export_acoustic(source, mapping, parent,
         safe_source
     )
     from szm_converter.onset import analyze_onset
+    from szm_converter.sustain import (
+        create_sustain,
+        validate_loop
+    )
+    from szm_converter.integrity import (
+        build_manifest,
+        verify_manifest
+    )
 
     source = Path(source).resolve()
     parent = Path(parent).resolve()
@@ -89,40 +101,208 @@ def export_acoustic(source, mapping, parent,
 
     zones = validate_mapping(mapping)
 
-    onsets = []
     filenames = sorted({
         zone["file"] for zone in zones
     })
 
+    onsets = []
+    audio_index = {}
+
+    if audio_result is not None:
+
+        if Path(audio_result["source"]).resolve() != source:
+            raise ValueError("Audio source mismatch")
+
+        if audio_result["mapping"] != mapping:
+            raise ValueError("Audio mapping mismatch")
+
+        if not audio_result["summary"]["ready_for_sustain"]:
+            raise ValueError("Sustain analysis requires review")
+
+        manifest = audio_result["manifest"]
+
+        if set(manifest["files"]) != set(filenames):
+            raise ValueError("Audio manifest mismatch")
+
+        for sample in audio_result["samples"]:
+
+            filename = sample["file"]
+
+            if filename in audio_index:
+                raise ValueError("Duplicate audio analysis")
+
+            audio_index[filename] = sample
+
+        if set(audio_index) != set(filenames):
+            raise ValueError("Incomplete audio analysis")
+
+    else:
+
+        manifest = build_manifest(source, filenames)
+
+    def check_integrity():
+
+        result = verify_manifest(source, manifest)
+
+        if not result["valid"]:
+            raise ValueError(
+                "Source files changed since analysis"
+            )
+
+        return result
+
+    check_integrity()
+
     for filename in filenames:
 
         original = safe_source(source, filename)
-        result = analyze_onset(original)
+
+        if audio_result is not None:
+
+            sample = audio_index[filename]
+            info = sf.info(original)
+
+            if (
+                info.frames != sample["frames"]
+                or info.samplerate != sample["sample_rate"]
+            ):
+                raise ValueError("Audio metadata mismatch")
+
+            validate_loop(
+                sample,
+                info.frames,
+                sample["suggested_start"]
+            )
+
+            result = sample["onset"]
+
+        else:
+
+            result = analyze_onset(original)
 
         onsets.append({
             **result,
             "file": filename
         })
 
-    conversion = convert_library(
-        source,
-        mapping,
-        onsets,
-        destination,
-        name=name
-    )
+    check_integrity()
 
+    conversion = None
+    sustain = None
     packaging = None
 
-    if create_package:
-        packaging = package_library(
-            destination, package
+    try:
+
+        conversion = convert_library(
+            source,
+            mapping,
+            onsets,
+            destination,
+            name=name
         )
+
+        if audio_result is not None:
+
+            converted_loops = {}
+
+            for sample in conversion["samples"]:
+
+                original = audio_index[sample["file"]]
+                output_file = sample["output_file"]
+
+                if (
+                    sample["suggested_start"]
+                    != original["suggested_start"]
+                ):
+                    raise ValueError("Sample start mismatch")
+
+                info = sf.info(
+                    safe_source(destination, output_file)
+                )
+
+                if (
+                    info.frames != original["frames"]
+                    or info.samplerate != original["sample_rate"]
+                ):
+                    raise ValueError("Converted audio mismatch")
+
+                loop = {
+                    **original,
+                    "file": output_file
+                }
+
+                validate_loop(
+                    loop,
+                    info.frames,
+                    sample["suggested_start"]
+                )
+
+                if output_file in converted_loops:
+                    if converted_loops[output_file] != loop:
+                        raise ValueError("Conflicting loop data")
+
+                converted_loops[output_file] = loop
+
+            fast = destination / f"{name} Fast.dspreset"
+            target = destination / f"{name} Sustain.dspreset"
+
+            tree = ET.parse(fast)
+
+            for zone in tree.findall(".//sample"):
+
+                loop = converted_loops[zone.get("path")]
+
+                if int(zone.get("start", "0")) != loop["suggested_start"]:
+                    raise ValueError("Fast preset start mismatch")
+
+            sustain = create_sustain(
+                fast,
+                list(converted_loops.values()),
+                target
+            )
+
+            if sustain["loops_applied"] != len(zones):
+                raise ValueError("Incomplete Sustain preset")
+
+        integrity = check_integrity()
+
+        report = {
+            "export_version": "0.7.3",
+            "source": str(source),
+            "source_integrity": integrity,
+            "sustain": sustain
+        }
+
+        with (destination / "audio-export-report.json").open(
+            "x", encoding="utf-8"
+        ) as file:
+
+            json.dump(report, file, indent=2, ensure_ascii=False)
+
+        if create_package:
+
+            packaging = package_library(
+                destination, package
+            )
+
+        check_integrity()
+
+    except BaseException:
+
+        if packaging is not None:
+            package.unlink(missing_ok=True)
+
+        if conversion is not None:
+            shutil.rmtree(destination)
+
+        raise
 
     return {
         "instrument": name,
         "destination": str(destination),
         "package": str(package) if create_package else None,
         "conversion": conversion,
+        "sustain": sustain,
+        "source_integrity": integrity,
         "packaging": packaging
     }
