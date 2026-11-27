@@ -32,9 +32,11 @@ from .mapping import MappingPage
 from .export_page import ExportPage
 from .export_backend import export_library, export_acoustic
 from .acoustic_backend import analyze_acoustic
+from .audio_backend import analyze_audio
+from .audio_page import AudioPage
 
 
-VERSION = "0.6.6"
+VERSION = "0.7.1"
 
 
 def label(text, style=None):
@@ -56,6 +58,7 @@ class MainWindow(QMainWindow):
         self.source = None
         self.worker = None
         self.analysis_result = None
+        self.audio_result = None
 
         self.setWindowTitle(
             f"SZM Library Converter - v{VERSION}"
@@ -162,10 +165,13 @@ class MainWindow(QMainWindow):
         self.mapping_page = MappingPage()
         self.pages.addWidget(self.mapping_page)
 
-        for title, description in descriptions[2:4]:
-            self.pages.addWidget(
-                self.placeholder_page(title, description)
-            )
+        self.audio_page = AudioPage()
+        self.audio_page.requested.connect(self.start_audio)
+        self.pages.addWidget(self.audio_page)
+
+        self.pages.addWidget(
+            self.placeholder_page(*descriptions[3])
+        )
 
         self.export_page = ExportPage()
         self.export_page.requested.connect(self.start_export)
@@ -335,6 +341,8 @@ class MainWindow(QMainWindow):
 
     def reset_source(self):
 
+        self.clear_audio()
+
         self.export_page.clear()
         self.progress.setValue(0)
 
@@ -379,6 +387,7 @@ class MainWindow(QMainWindow):
         if not selected:
             return
 
+        self.clear_audio()
         self.mapping_page.clear()
         self.export_page.clear()
         self.progress.setValue(0)
@@ -467,6 +476,7 @@ class MainWindow(QMainWindow):
     def start_analysis(self):
 
         if self.worker is None:
+            self.clear_audio()
             self.export_page.clear()
 
         if self.source is None or self.worker is not None:
@@ -576,6 +586,8 @@ class MainWindow(QMainWindow):
         if self.mode.currentIndex() != 0:
             return
 
+        self.clear_audio()
+
         policy = self.acoustic_policy.currentData()
 
         self.analysis_result = None
@@ -670,6 +682,7 @@ class MainWindow(QMainWindow):
         if mapping["status"] == "ready_for_preview":
 
             self.mapping_page.set_zones(mapping["zones"])
+            self.audio_page.set_available(True)
             self.export_page.set_source(
                 result["source"], acoustic=True
             )
@@ -696,6 +709,129 @@ class MainWindow(QMainWindow):
 
         self.analysis_failed(error)
 
+    def clear_audio(self):
+
+        self.audio_result = None
+        self.audio_page.clear()
+
+    def start_audio(self):
+
+        if self.worker is not None:
+            return
+
+        result = self.analysis_result
+
+        if not result or result["mode"] != "acoustic":
+            return
+
+        if result["mapping"]["status"] != "ready_for_preview":
+            return
+
+        self.audio_result = None
+        self.audio_page.table.setRowCount(0)
+        self.audio_page.set_busy(True)
+
+        self.audio_page.summary.setText(
+            "Analyzing sustain loops..."
+        )
+
+        self.pages.widget(0).setEnabled(False)
+        self.acoustic_button.setEnabled(False)
+        self.acoustic_policy.setEnabled(False)
+        self.export_page.set_busy(True)
+
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
+
+        self.statusBar().showMessage(
+            "Audio analysis running..."
+        )
+
+        self.worker = Worker(
+            analyze_audio,
+            self.source,
+            result["mapping"],
+            report_progress=True,
+            parent=self
+        )
+
+        self.worker.progress.connect(
+            self.audio_progress
+        )
+
+        self.worker.completed.connect(
+            self.audio_completed
+        )
+
+        self.worker.failed.connect(
+            self.audio_failed
+        )
+
+        self.worker.finished.connect(
+            self.audio_finished
+        )
+
+        self.worker.start()
+
+    def audio_progress(self, current, total, filename):
+
+        self.progress.setValue(
+            min(99, int(current * 100 / max(1, total)))
+        )
+
+        self.audio_page.summary.setText(
+            f"Analyzing sample {current}/{total}"
+        )
+
+        self.statusBar().showMessage(
+            f"{current}/{total} | {filename}"
+        )
+
+    def audio_completed(self, result):
+
+        self.audio_result = result
+        self.audio_page.set_result(result)
+
+        self.statusBar().showMessage(
+            "Audio analysis completed"
+        )
+
+    def audio_failed(self, error):
+
+        self.audio_result = None
+
+        self.audio_page.summary.setText(
+            "Audio analysis failed"
+        )
+
+        QMessageBox.warning(
+            self,
+            "Audio analysis failed",
+            error
+        )
+
+        self.statusBar().showMessage(
+            "Audio analysis failed"
+        )
+
+    def audio_finished(self):
+
+        self.progress.setRange(0, 100)
+
+        self.progress.setValue(
+            100 if self.audio_result is not None else 0
+        )
+
+        self.pages.widget(0).setEnabled(True)
+        self.acoustic_button.setEnabled(True)
+        self.acoustic_policy.setEnabled(True)
+        self.export_page.set_busy(False)
+        self.audio_page.set_busy(False)
+
+        worker = self.worker
+        self.worker = None
+        worker.deleteLater()
+
     def start_export(self, source, destination, package):
 
         if self.worker is not None:
@@ -703,6 +839,9 @@ class MainWindow(QMainWindow):
 
         self.export_result = None
 
+        self.audio_page.set_busy(True)
+        self.acoustic_button.setEnabled(False)
+        self.acoustic_policy.setEnabled(False)
         self.export_page.set_busy(True)
         self.export_page.result.setPlainText(
             "Converting library..."
@@ -811,6 +950,15 @@ class MainWindow(QMainWindow):
 
         self.pages.widget(0).setEnabled(True)
         self.export_page.set_busy(False)
+        self.audio_page.set_busy(False)
+
+        available = (
+            self.analysis_result is not None
+            and self.analysis_result["mode"] == "acoustic"
+        )
+
+        self.acoustic_button.setEnabled(available)
+        self.acoustic_policy.setEnabled(available)
 
         worker = self.worker
         self.worker = None
