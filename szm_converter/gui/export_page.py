@@ -1,0 +1,189 @@
+"""Graphical library export page."""
+
+from pathlib import Path
+
+from PySide6.QtCore import Signal
+
+from PySide6.QtWidgets import (
+    QWidget,
+    QLabel,
+    QVBoxLayout,
+    QHBoxLayout,
+    QFrame,
+    QScrollArea,
+    QSizePolicy,
+    QLineEdit,
+    QPushButton,
+    QCheckBox,
+    QFileDialog,
+    QPlainTextEdit
+)
+
+
+class ExportPage(QWidget):
+
+    requested = Signal(object, object, bool)
+
+    def __init__(self, parent=None):
+
+        super().__init__(parent)
+
+        self.source = None
+        self.busy = False
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        outer.addWidget(scroll)
+        content = QWidget()
+        scroll.setWidget(content)
+        layout = QVBoxLayout(content)
+        layout.setSpacing(12)
+
+        heading = QLabel("Export Library")
+        heading.setObjectName("Heading")
+        layout.addWidget(heading)
+
+        subtitle = QLabel(
+            "Convert instruments to Decent Sampler"
+        )
+        subtitle.setObjectName("Muted")
+        layout.addWidget(subtitle)
+
+        panel = QFrame()
+        panel.setObjectName("Panel")
+
+        form = QVBoxLayout(panel)
+        form.setContentsMargins(16, 16, 16, 16)
+        form.setSpacing(8)
+
+        form.addWidget(QLabel("Instrument"))
+
+        self.instrument = QLabel(
+            "No confirmed SFZ mapping"
+        )
+        self.instrument.setWordWrap(True)
+        form.addWidget(self.instrument)
+
+        form.addWidget(QLabel("Destination folder"))
+
+        row = QHBoxLayout()
+
+        self.destination = QLineEdit()
+        self.destination.setReadOnly(True)
+        self.destination.setFixedHeight(40)
+        self.destination.setPlaceholderText(
+            "Select destination folder"
+        )
+        row.addWidget(self.destination, 1)
+
+        self.browse = QPushButton("Browse...")
+        self.browse.setFixedHeight(40)
+        self.browse.setMinimumWidth(110)
+        self.browse.clicked.connect(self.browse_folder)
+        row.addWidget(self.browse)
+
+        form.addLayout(row)
+        form.addSpacing(8)
+
+        form.addWidget(QLabel("Export format"))
+
+        preset = QCheckBox("Decent Sampler preset")
+        preset.setChecked(True)
+        preset.setEnabled(False)
+        form.addWidget(preset)
+
+        self.package = QCheckBox("DSLibrary package")
+        self.package.setChecked(True)
+        form.addWidget(self.package)
+
+        report = QCheckBox("Conversion report")
+        report.setChecked(True)
+        report.setEnabled(False)
+        form.addWidget(report)
+
+        protection = QLabel(
+            "Non-destructive conversion | No overwriting"
+        )
+        protection.setObjectName("Success")
+        protection.setWordWrap(True)
+        form.addWidget(protection)
+
+        panel.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Fixed
+        )
+        layout.addWidget(panel)
+
+        self.convert = QPushButton("Convert Library")
+        self.convert.setObjectName("Primary")
+        self.convert.clicked.connect(self.request_export)
+        layout.addWidget(self.convert)
+
+        self.result = QPlainTextEdit()
+        self.result.setReadOnly(True)
+        self.result.setMinimumHeight(120)
+        self.result.setPlaceholderText(
+            "Conversion results will appear here"
+        )
+        layout.addWidget(self.result, 1)
+
+        self.refresh()
+
+    def refresh(self):
+
+        self.convert.setEnabled(
+            not self.busy
+            and self.source is not None
+            and bool(self.destination.text())
+        )
+
+        self.browse.setEnabled(not self.busy)
+        self.package.setEnabled(not self.busy)
+
+    def clear(self):
+
+        self.source = None
+        self.instrument.setText(
+            "No confirmed SFZ mapping"
+        )
+        self.result.clear()
+        self.refresh()
+
+    def set_source(self, source):
+
+        self.source = Path(source)
+        self.instrument.setText(self.source.stem)
+        self.result.clear()
+        self.refresh()
+
+    def set_busy(self, busy):
+
+        self.busy = busy
+        self.refresh()
+
+    def browse_folder(self):
+
+        selected = QFileDialog.getExistingDirectory(
+            self,
+            "Select export destination",
+            self.destination.text() or str(Path.home())
+        )
+
+        if selected:
+            self.destination.setText(selected)
+
+        self.refresh()
+
+    def request_export(self):
+
+        if not self.convert.isEnabled():
+            return
+
+        self.requested.emit(
+            self.source,
+            Path(self.destination.text()),
+            self.package.isChecked()
+        )

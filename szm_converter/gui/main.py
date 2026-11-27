@@ -29,9 +29,11 @@ from .theme import STYLESHEET
 from .worker import Worker
 from .backend import analyze_source
 from .mapping import MappingPage
+from .export_page import ExportPage
+from .export_backend import export_library
 
 
-VERSION = "0.6.3"
+VERSION = "0.6.4"
 
 
 def label(text, style=None):
@@ -159,7 +161,16 @@ class MainWindow(QMainWindow):
         self.mapping_page = MappingPage()
         self.pages.addWidget(self.mapping_page)
 
-        for title, description in descriptions[2:]:
+        for title, description in descriptions[2:4]:
+            self.pages.addWidget(
+                self.placeholder_page(title, description)
+            )
+
+        self.export_page = ExportPage()
+        self.export_page.requested.connect(self.start_export)
+        self.pages.addWidget(self.export_page)
+
+        for title, description in descriptions[5:]:
 
             self.pages.addWidget(
                 self.placeholder_page(title, description)
@@ -323,6 +334,9 @@ class MainWindow(QMainWindow):
 
     def reset_source(self):
 
+        self.export_page.clear()
+        self.progress.setValue(0)
+
         self.mapping_page.clear()
 
         self.source = None
@@ -362,6 +376,8 @@ class MainWindow(QMainWindow):
             return
 
         self.mapping_page.clear()
+        self.export_page.clear()
+        self.progress.setValue(0)
         self.source = Path(selected)
         self.analysis_result = None
         self.analysis_view.clear()
@@ -415,6 +431,9 @@ class MainWindow(QMainWindow):
 
     def start_analysis(self):
 
+        if self.worker is None:
+            self.export_page.clear()
+
         if self.source is None or self.worker is not None:
             return
 
@@ -458,6 +477,7 @@ class MainWindow(QMainWindow):
         self.analysis_result = result
 
         if result["mode"] == "sfz":
+            self.export_page.set_source(result["source"])
             self.mapping_page.set_zones(
                 result["report"]["zones"]
             )
@@ -491,6 +511,111 @@ class MainWindow(QMainWindow):
         )
 
         self.pages.widget(0).setEnabled(True)
+
+        worker = self.worker
+        self.worker = None
+        worker.deleteLater()
+
+
+    def start_export(self, source, destination, package):
+
+        if self.worker is not None:
+            return
+
+        self.export_result = None
+
+        self.export_page.set_busy(True)
+        self.export_page.result.setPlainText(
+            "Converting library..."
+        )
+
+        self.pages.widget(0).setEnabled(False)
+        self.progress.setRange(0, 0)
+
+        self.statusBar().showMessage(
+            "Converting library..."
+        )
+
+        self.worker = Worker(
+            export_library,
+            source,
+            destination,
+            package,
+            parent=self
+        )
+
+        self.worker.completed.connect(
+            self.export_completed
+        )
+
+        self.worker.failed.connect(
+            self.export_failed
+        )
+
+        self.worker.finished.connect(
+            self.export_finished
+        )
+
+        self.worker.start()
+
+    def export_completed(self, result):
+
+        self.export_result = result
+
+        self.export_page.result.setPlainText(
+            json.dumps(
+                result,
+                indent=2,
+                ensure_ascii=False
+            )
+        )
+
+        self.statusBar().showMessage(
+            "Conversion completed successfully"
+        )
+
+    def export_failed(self, error):
+
+        self.export_page.result.setPlainText(error)
+
+        last_line = error.strip().splitlines()[-1] if error.strip() else ""
+
+        if last_line.startswith("FileExistsError:"):
+
+            QMessageBox.warning(
+                self,
+                "Destination already exists",
+                "The destination already contains files.\\n\\n"
+                "Please choose a different destination folder."
+            )
+
+            self.statusBar().showMessage(
+                "Export stopped | Destination already exists"
+            )
+
+        else:
+
+            QMessageBox.warning(
+                self,
+                "Conversion failed",
+                "The library could not be exported.\\n\\n"
+                "See the conversion results for technical details."
+            )
+
+            self.statusBar().showMessage(
+                "Conversion failed"
+            )
+
+    def export_finished(self):
+
+        self.progress.setRange(0, 100)
+
+        self.progress.setValue(
+            100 if self.export_result is not None else 0
+        )
+
+        self.pages.widget(0).setEnabled(True)
+        self.export_page.set_busy(False)
 
         worker = self.worker
         self.worker = None
