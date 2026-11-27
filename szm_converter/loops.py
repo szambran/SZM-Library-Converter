@@ -10,6 +10,38 @@ import soundfile as sf
 VERSION = "0.3.0"
 
 
+def _refine_end(audio, begin, end, lower, upper, crossfade, window,
+                minimum_rms, min_correlation):
+    """Search integer-frame offsets with the original quality criteria."""
+    from scipy.signal import correlate
+
+    a = audio[begin-crossfade-window:begin-crossfade].astype(np.float64)
+    b = audio[lower-crossfade-window:upper-crossfade].astype(np.float64)
+    centered = a - a.mean(axis=0)
+    norm = np.linalg.norm(centered)
+    if norm < 1e-10:
+        return None
+    dots = sum(correlate(b[:, c], centered[:, c], mode="valid", method="fft")
+               for c in range(a.shape[1]))
+    def rolling(x):
+        sums = np.vstack((np.zeros((1, x.shape[1])), np.cumsum(x, axis=0)))
+        return sums[window:] - sums[:-window]
+    sums = rolling(b)
+    squares = rolling(b*b)
+    norms = np.sqrt(np.maximum(0, (squares-sums*sums/window).sum(axis=1)))
+    rms = np.sqrt(np.maximum(0, squares.sum(axis=1)/(window*a.shape[1])))
+    rms_a = np.sqrt(np.mean(a*a))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        corr = np.clip(dots/(norm*norms), -1, 1)
+        db = np.abs(20*np.log10(rms_a/rms))
+    scores = 1-corr+db/8.686
+    valid = (norms >= 1e-10) & (rms >= minimum_rms) & (corr >= min_correlation) & (db <= 3)
+    if not np.any(valid):
+        return None
+    k = int(np.argmin(np.where(valid, scores, np.inf)))
+    return (float(scores[k]), int(begin), int(lower+k), float(corr[k]), float(db[k]))
+
+
 def analyze_loop(
     path,
     start_frame=0,
@@ -201,6 +233,23 @@ def analyze_loop(
                         correlation,
                         float(level_db)
                     )
+
+        # Preserve successful coarse searches; refine only rejected searches.
+        if best is None:
+            radius = int(np.ceil(step / 2))
+            for begin in positions:
+                if begin > start_limit:
+                    break
+                for end in positions:
+                    lower = max(int(begin)+minimum, int(end)-radius)
+                    upper = min(end_limit-1, int(end)+radius)
+                    if lower > upper:
+                        continue
+                    refined = _refine_end(audio, int(begin), int(end), lower,
+                                          upper, crossfade, window,
+                                          minimum_rms, min_correlation)
+                    if refined is not None and (best is None or refined[0] < best[0]):
+                        best = refined
 
         if best is None:
             result["loop_status"] = "review_required"
