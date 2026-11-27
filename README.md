@@ -1,0 +1,23 @@
+# SZM Library Converter
+
+A local Linux tool for analyzing sample libraries and converting supported WAV collections and SFZ instruments to Decent Sampler presets and DSLibrary packages.
+
+**Development status:** v0.9 in preparation; last released version v0.8. Reference platform: AV Linux / Debian 13, x86_64, Python 3.13.
+
+## Features
+
+- Sample analysis, duplicate detection and visual MIDI mapping.
+- Acoustic onset, sustain-loop and pitch analysis with manual review.
+- Natural, Fast, optional Sustain and explicitly approved Tuned presets.
+- Shared exported samples, integrity reports and desktop preferences.
+- Local processing; no DRM bypass or promise of universal Kontakt compatibility.
+
+## Installation and use
+
+See [installation](docs/INSTALLATION.md) and [user guide](docs/USER_GUIDE.md). The simplified installer is a release candidate and still needs a clean-install test.
+
+## License
+
+SZM Library Converter source code is licensed under GNU GPL version 3 or (at your option) any later version (GPL-3.0-or-later). See [LICENSE](LICENSE). Third-party dependencies retain their own licenses. This grant does not cover third-party samples or artwork. Converted instruments retain the rights applicable to their contents.
+
+See [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [third-party licenses](docs/THIRD_PARTY_LICENSES.md) and [contributing](CONTRIBUTING.md).

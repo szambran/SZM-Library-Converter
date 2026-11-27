@@ -1,0 +1,3 @@
+# Architecture
+
+Python analysis and conversion engines are separate from the PySide6 GUI. `analyzer`, `naming`, `mapping`, `duplicates` and `wav_metadata` handle source inspection. `onset`, `loops`, `sustain` handle acoustic timing; `pitch`, `fine_pitch`, `temporal_pitch`, `consensus`, `tuning` and `tuning_export` handle pitch decisions. `converter`, `sfz`, `sfz_export`, `packager`, `integrity` and `safety` handle output and integrity. GUI modules coordinate background work, mapping, waveform, tuning approval, export and QSettings. Reports are part of the export workflow. The reference GUI dependency set is unchanged pending an isolated Essentials-only trial.

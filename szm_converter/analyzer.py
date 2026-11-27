@@ -221,26 +221,31 @@ def analyze_library(source):
 
 
 def save_reports(report, destination):
+    from .safety import validate_new_destination, stream_identity, cleanup_owned
     destination = Path(destination)
+    if destination.is_symlink():
+        raise FileExistsError(destination)
     destination.mkdir(parents=True, exist_ok=True)
-
     json_path = destination / "analysis.json"
     csv_path = destination / "samples.csv"
-
-    with json_path.open("w", encoding="utf-8") as file:
-        json.dump(report, file, indent=2, ensure_ascii=False)
-
+    validate_new_destination(json_path)
     if report["samples"]:
-        with csv_path.open(
-            "w", encoding="utf-8", newline=""
-        ) as file:
-            writer = csv.DictWriter(
-                file,
-                fieldnames=list(report["samples"][0])
-            )
-            writer.writeheader()
-            writer.writerows(report["samples"])
-
+        validate_new_destination(csv_path)
+    owned = []
+    try:
+        with json_path.open("x", encoding="utf-8") as file:
+            owned.append((json_path, stream_identity(file)))
+            json.dump(report, file, indent=2, ensure_ascii=False)
+        if report["samples"]:
+            with csv_path.open("x", encoding="utf-8", newline="") as file:
+                owned.append((csv_path, stream_identity(file)))
+                writer = csv.DictWriter(file, fieldnames=list(report["samples"][0]))
+                writer.writeheader()
+                writer.writerows(report["samples"])
+    except BaseException:
+        for path, identity in reversed(owned):
+            cleanup_owned(path, identity)
+        raise
     return json_path
 
 

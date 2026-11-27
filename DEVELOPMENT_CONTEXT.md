@@ -1,10 +1,10 @@
 # SZM Library Converter — contexto de desarrollo
 
-Fecha de referencia: 2026-11-27. Estado: candidato v0.8, validado funcionalmente; cierre Git pendiente. Este documento es una memoria técnica interna, no una licencia ni un README público.
+Fecha de referencia: 2026-11-27. Estado: v0.8 publicado localmente; v0.9 en desarrollo. Este documento es una memoria técnica interna, no una licencia ni un README público.
 
 ## Origen y objetivos
 
-El proyecto nació de la adaptación personal de CHORIS de Rossignol Studio, una biblioteca vocal Kontakt, a Decent Sampler en Linux. La experiencia motivó un conversor general de bibliotecas de muestras, local, accesible mediante GUI y destinado a ser libre y de código abierto. No se presupone permiso para redistribuir CHORIS, sus muestras ni sus gráficos. La licencia del código debe decidirse antes de publicar.
+El proyecto nació de la adaptación personal de CHORIS de Rossignol Studio, una biblioteca vocal Kontakt, a Decent Sampler en Linux. La experiencia motivó un conversor general de bibliotecas de muestras, local, accesible mediante GUI y destinado a ser libre y de código abierto. No se presupone permiso para redistribuir CHORIS, sus muestras ni sus gráficos. Licencia del código elegida: GPL-3.0-or-later.
 
 ## Principios de seguridad
 
@@ -217,3 +217,8 @@ v0.9: integración y documentación; preparar README, instrucciones de instalaci
 ## Retomar en otra conversación
 
 Adjuntar este documento y, si es necesario, los archivos de código relevantes o una auditoría actualizada. Indicar la tarea siguiente. Verificar primero git status --short, git log -1 --oneline, git tag --list y versión GUI. Los resultados históricos no sustituyen pruebas actuales. Mantener el trabajo en español y proporcionar comandos reproducibles, con rutas entre comillas. No cambiar motores acústicos sin motivo y pruebas específicas. Actualizar el estado de cierre de v0.8 una vez confirmados commit y etiqueta.
+
+
+## Actualización v0.9 — Batch 03
+
+La etiqueta v0.8 corresponde al commit 1cdc3793c2ac418b4fda5752871c9c7a4952bc3c; 278 pruebas. Los párrafos anteriores sobre cierre pendiente son históricos y quedan superados. Batch 01: 305 pruebas; Batch 02: 306 pruebas, instalador candidato y auditoría. Batch 03: GPL-3.0-or-later, documentación y protección de informes. Pendientes: instalación limpia, Qt mínimo, validación musical, derechos de recursos, privacidad Git y cierre v0.9. No se ha publicado en GitHub.
