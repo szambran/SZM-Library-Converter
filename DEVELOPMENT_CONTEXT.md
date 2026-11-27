@@ -229,8 +229,10 @@ Qt Essentials validado en instalación aislada; requisitos mínimos actualizados
 
 ## Candidato v0.9.0
 
-Batch 05 automático y revisión manual aprobados. SZM-v090-001: refinamiento de fase Sustain cuando falla la búsqueda original; regresión cromática incorporada (313 pruebas). Base a034536. Cierre Git pendiente; no se ha creado etiqueta.
+Batch 05 automático y revisión manual aprobados. SZM-v090-001: refinamiento de fase Sustain cuando falla la búsqueda original; regresión cromática incorporada (313 pruebas). Base a034536. Cierre Git realizado en 239c63f, etiqueta v0.9.
 
 ## Preparación pública v1.0
 
 PUB-001: referencias documentales históricas aclaradas. PUB-002: el titular autorizó conservar la identidad Git y el historial íntegro. No reescribir commits ni etiquetas. Derechos de distribución pendientes de confirmación. Publicación aún no realizada.
+
+Batch 06-D: identidad visual negra y dorada y lema aprobados; documentación bilingüe y CI preparados. Validación remota pendiente.

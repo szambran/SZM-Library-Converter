@@ -1,4 +1,8 @@
+![SZM Library Converter — Your samples. Your instruments. Your freedom.](assets/szm-banner.svg)
+
 # SZM Library Converter
+
+[Español](README.es.md) · Linux · Python 3.13 · GPL-3.0-or-later
 
 A local Linux tool for analyzing sample libraries and converting supported WAV collections and SFZ instruments to Decent Sampler presets and DSLibrary packages.
 
