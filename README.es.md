@@ -8,7 +8,7 @@ Tus muestras. Tus instrumentos. Tu libertad.
 
 Herramienta local para Linux que analiza colecciones WAV e instrumentos SFZ compatibles y los convierte a presets Decent Sampler y paquetes DSLibrary.
 
-**Estado:** v1.0.0 — primera versión; validada localmente. CI remoto pendiente. Plataforma de referencia: AV Linux / Debian 13, x86_64, Python 3.13.
+**Estado del desarrollo:** v1.0.0 — primera versión estable. Las 313 pruebas automatizadas se han superado localmente y en GitHub Actions (Ubuntu 24.04). Las 12 comprobaciones musicales se han superado en la plataforma de referencia: AV Linux / Debian 13, x86_64, Python 3.13.
 
 ## Funciones
 
